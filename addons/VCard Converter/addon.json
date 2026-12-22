@@ -1,8 +1,8 @@
 {
   "id": "vcard-converter",
   "name": "VCard Convert Tool",
-  "version": "1.0.0",
-  "description": "Convert vCard (.VCF) files securely in your browser to a fully formatted CSV layout while preserving all contact fields.",
+  "version": "2.0.0",
+  "description": "Convert vCard (.vcf) files (2.1, 3.0, 4.0) in your browser to CSV, keeping every contact field.",
   "keywords": [
     "vcard",
     "vcf",
