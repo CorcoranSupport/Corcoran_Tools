@@ -1,13 +1,24 @@
 {
   "id": "propertyshark-cleanup",
   "name": "PropertyShark Cleanup",
-  "version": "1.0.0",
-  "description": "Clean a PropertyShark .xlsx/.csv export: normalize names, addresses, dates and numbers, merge co-owner rows into one row per property, and drop empty columns.",
-  "keywords": ["propertyshark", "xlsx", "owners", "export", "cleanup", "csv"],
+  "version": "2.0.0",
+  "description": "Clean a PropertyShark .xlsx/.csv export: keep only the property and owner mailing columns and rewrite Owner Name for Mailing as First Last.",
+  "keywords": [
+    "propertyshark",
+    "xlsx",
+    "owners",
+    "export",
+    "cleanup",
+    "csv"
+  ],
   "icon": "\ud83e\uddf9",
   "color": "orange",
   "size": "large",
   "entry": "index.js",
-  "styles": ["styles.css"],
-  "scripts": ["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"]
+  "styles": [
+    "styles.css"
+  ],
+  "scripts": [
+    "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+  ]
 }

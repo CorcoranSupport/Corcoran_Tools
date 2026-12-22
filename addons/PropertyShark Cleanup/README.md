@@ -15,15 +15,16 @@ This folder is itself the Tools Dashboard addon (addon.json at the root).
 
 ## Steps (all on by default)
 
-trim, numbers, dates, address (Street/Unit), propkey, owners (First/Last), owner-occupied,
-merge-duplicates (co-owners -> Owner 2/3 columns, one row per property), drop-empty.
+trim; owner-name (Owner Name for Mailing -> "First Last", companies/trusts left as-is);
+keep-columns (keep Address, City, State, Zipcode, Owner Occupied, Owner Name for Mailing,
+Owner's Mailing Address/City/State/Zip; purge all others).
 
 ## Use
 
     npm install
     npm test
     node cli.js export.xlsx                      # writes export-cleaned.xlsx
-    node cli.js export.xlsx -o out.csv --skip dates,drop-empty
+    node cli.js export.xlsx -o out.csv --skip trim
     node cli.js --list
 
 ## Install into Tools Dashboard
