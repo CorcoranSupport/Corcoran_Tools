@@ -1,0 +1,13 @@
+{
+  "name": "propertyshark-cleanup",
+  "version": "1.0.0",
+  "description": "Cleanup tool for PropertyShark exports; ships as a Tools Dashboard addon (./addon).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "clean": "node cli.js"
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  }
+}

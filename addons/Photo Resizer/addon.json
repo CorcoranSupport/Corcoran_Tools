@@ -1,0 +1,25 @@
+{
+  "id": "photo-resizer",
+  "name": "Photo Resizer",
+  "version": "1.0.0",
+  "description": "Resize photos to supported resolution and file size (under 20MB) needed for Listing Data Entry. Automatically transcodes incorrect media file types to .jpg formats. Supported file types: .jpg, .jpeg, .png, .webp, .heic",
+  "keywords": [
+    "photo",
+    "image",
+    "resize",
+    "heic",
+    "jpg",
+    "listing"
+  ],
+  "icon": "📷",
+  "color": "blue",
+  "size": "small",
+  "entry": "index.js",
+  "styles": [
+    "styles.css"
+  ],
+  "scripts": [
+    "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/heic2any/0.0.4/heic2any.min.js"
+  ]
+}

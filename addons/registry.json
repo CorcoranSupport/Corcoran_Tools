@@ -1,0 +1,16 @@
+{
+  "addons": [
+    {
+      "path": "Home Platform CSV Tool"
+    },
+    {
+      "path": "Photo Resizer"
+    },
+    {
+      "path": "PropertyShark Cleanup"
+    },
+    {
+      "path": "VCard Converter"
+    }
+  ]
+}

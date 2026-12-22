@@ -1,0 +1,12 @@
+.psc-drop { border: 2px dashed #cbd5e1; background: #f8fafc; border-radius: 8px; padding: 36px 20px; text-align: center; font-weight: 600; color: #64748b; cursor: pointer; transition: all .2s ease; margin: 15px 0; }
+.psc-drop.hover { border-color: var(--accent-orange); background: #fff7ed; color: #9a3412; }
+.psc-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 24px; margin: 10px 0 20px; }
+.psc-steps .checkbox-label { align-items: flex-start; margin-bottom: 6px; }
+.psc-steps small { display: block; color: var(--text-muted); }
+.psc-status { font-size: 13px; color: var(--text-muted); line-height: 1.6; white-space: pre-line; border-top: 1px solid var(--border-color); padding-top: 15px; }
+.psc-table-wrap { max-height: 360px; overflow: auto; border: 1px solid var(--border-color); border-radius: 8px; margin-bottom: 20px; }
+.psc-table { width: 100%; border-collapse: collapse; }
+.psc-table th, .psc-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 12px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.psc-table th { background: #f8fafc; color: var(--text-muted); position: sticky; top: 0; }
+.psc-actions { display: flex; gap: 12px; }
+.psc-actions .btn { flex: 1; }

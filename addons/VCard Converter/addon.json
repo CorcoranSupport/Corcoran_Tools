@@ -1,0 +1,19 @@
+{
+  "id": "vcard-converter",
+  "name": "VCard Convert Tool",
+  "version": "1.0.0",
+  "description": "Convert vCard (.VCF) files securely in your browser to a fully formatted CSV layout while preserving all contact fields.",
+  "keywords": [
+    "vcard",
+    "vcf",
+    "contacts",
+    "csv"
+  ],
+  "icon": "📇",
+  "color": "teal",
+  "size": "large",
+  "entry": "index.js",
+  "styles": [
+    "styles.css"
+  ]
+}

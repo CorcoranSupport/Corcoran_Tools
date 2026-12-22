@@ -1,0 +1,10 @@
+#vcard-drop-zone { border: 2px dashed #cbd5e1; background-color: #f8fafc; border-radius: 8px; padding: 40px 20px; text-align: center; font-weight: 600; font-size: 15px; color: #64748b; cursor: pointer; transition: all 0.2s ease; margin: 15px 0; }
+#vcard-drop-zone.hover { border-color: var(--accent-teal); background-color: #f0fdfa; color: #0f766e; }
+#vcard-status { font-size: 13px; color: var(--text-muted); line-height: 1.6; white-space: pre-line; border-top: 1px solid var(--border-color); padding-top: 15px; }
+.table-container { max-height: 400px; overflow: auto; border-radius: 8px; border: 1px solid var(--border-color); background: white; margin-bottom: 20px; }
+#vcard-preview-table { width: 100%; border-collapse: collapse; }
+#vcard-preview-table th, #vcard-preview-table td { padding: 10px; text-align: left; border-bottom: 1px solid var(--border-color); font-size: 13px; white-space: nowrap; }
+#vcard-preview-table th { background: #f8fafc; color: var(--text-muted); font-weight: 600; position: sticky; top: 0; }
+#vcard-preview-table tr:hover td { background: #f1f5f9; }
+#vcard-preview-table td { color: var(--text-main); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.empty-cell { color: #cbd5e1; font-style: italic; }

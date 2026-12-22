@@ -1,0 +1,9 @@
+{
+  "name": "tools-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "addon": "node tools/addon.mjs"
+  }
+}

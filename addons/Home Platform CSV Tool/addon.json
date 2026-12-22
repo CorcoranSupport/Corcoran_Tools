@@ -1,0 +1,19 @@
+{
+  "id": "home-platform-csv",
+  "name": "Home Platform CSV Tool",
+  "version": "1.0.0",
+  "description": "Process, realign, and convert CSV file to required data structure required to import into Home Platform CRM",
+  "keywords": [
+    "home platform",
+    "csv",
+    "crm",
+    "import"
+  ],
+  "icon": "📊",
+  "color": "purple",
+  "size": "xl",
+  "entry": "index.js",
+  "styles": [
+    "assets/index-CrDz3bot.css"
+  ]
+}
