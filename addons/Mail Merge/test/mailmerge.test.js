@@ -4,7 +4,7 @@ import fs from "node:fs";
 import zlib from "node:zlib";
 import { ENVELOPES, LINE_STYLE, MARGINS, PAPERS, envelopeFormat, fontCss, letterFormat } from "../core/formats.js";
 import { AVERY_5160, CUSTOM_VENDOR, customProduct, describeProduct, labelFormat, labelPosition, labelsPerSheet, productFromRow, productValues } from "../core/labels.js";
-import { suggestGreeting, suggestTemplate, tableFromRows } from "../core/data.js";
+import { cellTidier, copyRecords, countEdits, findRows, fixZip, isEdited, isUsState, isZipColumn, rowsFromTable, stateColumnFor, suggestGreeting, suggestTemplate, tableFromRows } from "../core/data.js";
 import { fieldToken, isBlankMerge, mergeLines, templateFields, unknownFields } from "../core/template.js";
 import { envelopePlaces, envelopeSample, fitBlock, guides, layout, stampRect, textExtent } from "../core/layout.js";
 import { pageHtml, printDocument } from "../core/render-html.js";
@@ -83,6 +83,77 @@ test("data: headers, duplicate and unnamed columns, ZIP zero padding", () => {
   assert.deepEqual(records[0], { Name: "Ann", Zip: "07030", "Name (2)": "x", "Column D": "extra" });
   assert.equal(records[1].Zip, "10001");
   assert.deepEqual(tableFromRows([]), { columns: [], records: [] });
+});
+
+test("data: ZIP codes get their leading zeros back", () => {
+  // what Excel does to 08108, and the other ways a ZIP code arrives damaged
+  for (const [from, to] of [["8108", "08108"], [8108, "08108"], ["501", "00501"], ["08108", "08108"], ["11201", "11201"], [" 8108 ", "08108"], ["8108.0", "08108"], ["11201.00", "11201"],
+    ["8108-1234", "08108-1234"], ["08108-1234", "08108-1234"], ["8108 - 1234", "08108-1234"], ["601-1234", "00601-1234"], ["81081234", "08108-1234"], [81081234, "08108-1234"], ["112011234", "11201-1234"], ["5011234", "00501-1234"]]) {
+    assert.equal(fixZip(from), to, String(from));
+  }
+  // not a US ZIP code: left alone
+  for (const v of ["", "0", "12", "123456", "1234567890", "K1A 0B1", "SW1A 1AA", "8108-12", "N/A", "8108.5"]) assert.equal(fixZip(v), v, v);
+  assert.equal(fixZip(null), "");
+  // where foreign codes may sit in the column, only the forms that cannot be one are touched
+  assert.deepEqual(["8108", "8108-1234", "81081234", "100-0001", "1000001"].map((v) => fixZip(v, { usOnly: false })), ["08108", "08108-1234", "81081234", "100-0001", "1000001"]);
+  assert.deepEqual(["Zip", "ZIP Code", "Zipcode", "Owner's Zip", "Mailing ZIP+4", "Postal Code", "Home Postal Code", "Postcode", "Post Code"].map(isZipColumn), Array(9).fill(true));
+  assert.deepEqual(["City", "State", "Phone", "Address", "Position", "Post"].map(isZipColumn), Array(6).fill(false));
+
+  // the state column that goes with each ZIP column decides whether the address is in the United States
+  assert.deepEqual(["NJ", "nj", "N.J.", "New Jersey", " new  york ", "PR", "AE", "DC"].map(isUsState), Array(8).fill(true));
+  assert.deepEqual(["", "ZH", "Ontario", "NSW", "England", "N", "XX"].map(isUsState), Array(7).fill(false));
+  const cols = ["Address", "City", "State", "Zipcode", "Owner's Mailing Address", "Owner's City", "Owner's State", "Owner's Zip"];
+  assert.deepEqual([stateColumnFor("Zipcode", cols), stateColumnFor("Owner's Zip", cols)], ["State", "Owner's State"]);
+  assert.deepEqual([stateColumnFor("Home Postal Code", ["Home State", "Work State", "Home Postal Code"]), stateColumnFor("Zip", ["Name", "ST", "Zip"]), stateColumnFor("Zip", ["Name", "Zip"]),
+    stateColumnFor("Zip", ["Home State", "Work State", "Zip"]), stateColumnFor("Zip", ["Estate", "Street", "Zip"])], ["Home State", "ST", null, null, null]);
+  const tidy = cellTidier(cols);
+  assert.equal(tidy("Owner's Zip", "8108", { "Owner's State": "NJ" }), "08108");
+  assert.equal(tidy("Owner's Zip", "8001", { "Owner's State": "ZH", State: "NY" }), "8001"); // Zurich: not a ZIP code
+  assert.equal(tidy("Owner's Zip", " 2000 ", { "Owner's State": "NSW" }), "2000");
+  assert.equal(tidy("Owner's Zip", "8108", { "Owner's State": "" }), "08108"); // no state given: taken as a ZIP code
+  assert.equal(tidy("Zipcode", "8108", { State: "New Jersey", "Owner's State": "ZH" }), "08108");
+  assert.deepEqual([tidy("City", " Rye ", {}), tidy("Address", 8108, {})], [" Rye ", "8108"]); // other columns are not its business
+
+  const { columns, records } = tableFromRows([
+    ["Name", "State", "Zip Code", "Owner's State", "Owner's Zip", "Postal Code", "Phone"],
+    ["Ann", "NJ", 8108, "NJ", "8108-1234", 7030, 8108],
+    ["Bob", "nj", "08108", "MA", 21381234, "K1A 0B1", "5551234"],
+    ["Cy", "", "8108.0", "ZH", 8001, 1000001, ""],
+    ["Di", "Ontario", 8108, "", "", 2000, ""],
+  ]);
+  assert.deepEqual(columns, ["Name", "State", "Zip Code", "Owner's State", "Owner's Zip", "Postal Code", "Phone"]);
+  assert.deepEqual(records.map((r) => [r["Zip Code"], r["Owner's Zip"], r["Postal Code"], r.Phone]), [
+    ["08108", "08108-1234", "07030", "8108"],
+    ["08108", "02138-1234", "K1A 0B1", "5551234"],
+    ["08108", "8001", "1000001", ""],
+    ["8108", "", "2000", ""], // a row in Ontario: its codes are left as they came
+  ]);
+  // through the merge and back out to a spreadsheet
+  assert.deepEqual(texts(mergeLines(tpl(`${F("Name")}\nHaddon Twp, ${F("State")} ${F("Zip Code")}`), records[0])), ["Ann", "Haddon Twp, NJ 08108"]);
+  assert.deepEqual(rowsFromTable(columns, records)[1], ["Ann", "NJ", "08108", "NJ", "08108-1234", "07030", "8108"]);
+});
+
+test("data: correcting the list - what changed, finding rows, back to a spreadsheet", () => {
+  const { columns, records } = tableFromRows([["Name", "City", "Zip"], ["Ann Lee", "Brooklyn", "7030"], ["Bob Ray", "Hoboken", "11201"], ["Cy", "", "10001"]]);
+  const original = copyRecords(records);
+  assert.notEqual(original[0], records[0]);
+  assert.equal(countEdits(records, original, columns), 0);
+  records[0].Name = "Anne Lee"; records[2].City = "New York";
+  assert.equal(countEdits(records, original, columns), 2);
+  assert.deepEqual([isEdited(records, original, 0, "Name"), isEdited(records, original, 0, "City"), isEdited(records, original, 2, "City")], [true, false, true]);
+  assert.equal(original[0].Name, "Ann Lee"); // the copy is untouched
+  records[0].Name = "Ann Lee"; // typed back to what it was: no longer a change
+  assert.equal(countEdits(records, original, columns), 1);
+  // any cell, any case; nothing typed = every row
+  assert.deepEqual(findRows(records, columns, " YORK "), [2]);
+  assert.deepEqual(findRows(records, columns, "0"), [0, 1, 2]);
+  assert.deepEqual(findRows(records, columns, "hoboken"), [1]);
+  assert.deepEqual(findRows(records, columns, "zzz"), []);
+  assert.deepEqual(findRows(records, columns, ""), [0, 1, 2]);
+  // column names first, text throughout (a ZIP keeps its leading zero), and it reads back the same
+  const rows = rowsFromTable(columns, records);
+  assert.deepEqual(rows, [["Name", "City", "Zip"], ["Ann Lee", "Brooklyn", "07030"], ["Bob Ray", "Hoboken", "11201"], ["Cy", "New York", "10001"]]);
+  assert.deepEqual(tableFromRows(rows), { columns, records });
 });
 
 test("data: suggested address layout and greeting", () => {

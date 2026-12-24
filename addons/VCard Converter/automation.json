@@ -1,0 +1,92 @@
+{
+  "summary": "Converts vCard contact files (.vcf, versions 2.1, 3.0 and 4.0) into one CSV with a row per contact, keeping every field. Load the files, press Convert, download.",
+  "controls": [
+    {
+      "id": "files",
+      "kind": "file",
+      "selector": "#vcard-file-input",
+      "does": "One or more .vcf files. Several files become one CSV."
+    },
+    {
+      "id": "split-fields",
+      "kind": "checkbox",
+      "selector": "#vcard-flatten-chk",
+      "does": "Give the parts of names, addresses and organisations their own columns. On to start with."
+    },
+    {
+      "id": "custom-fields",
+      "kind": "checkbox",
+      "selector": "#vcard-custom-chk",
+      "does": "Keep custom fields (those starting with X-). On to start with."
+    },
+    {
+      "id": "photos",
+      "kind": "checkbox",
+      "selector": "#vcard-photo-chk",
+      "does": "Keep embedded photos as data in a column. Off to start with; it makes the file very large."
+    },
+    {
+      "id": "contact-count",
+      "kind": "output",
+      "selector": "#vcard-contact-count",
+      "does": "How many contacts were found, for example \"128 contacts\".",
+      "when": "files are loaded"
+    },
+    {
+      "id": "preview",
+      "kind": "output",
+      "selector": "#vcard-preview-table",
+      "does": "A table of the first 20 contacts.",
+      "when": "files are loaded"
+    },
+    {
+      "id": "convert",
+      "kind": "button",
+      "selector": "#vcard-convert-btn",
+      "does": "Builds the CSV. The Download button then takes its place.",
+      "when": "files are loaded (disabled until then)"
+    },
+    {
+      "id": "download",
+      "kind": "button",
+      "selector": "#vcard-download-btn",
+      "does": "Downloads the CSV: <file name>_converted.csv for one file, contacts_converted.csv for several.",
+      "when": "Convert has been pressed"
+    },
+    {
+      "id": "status",
+      "kind": "output",
+      "selector": "#vcard-status",
+      "does": "What just happened: \"Parsed 128 contact(s) from 1 file(s). ...\", then \"CSV generated: ...\", or the error."
+    }
+  ],
+  "recipes": [
+    {
+      "goal": "The contacts as a CSV file",
+      "steps": [
+        {
+          "upload": "files",
+          "what": "path of the .vcf file"
+        },
+        {
+          "wait": "status",
+          "until": "Parsed"
+        },
+        {
+          "click": "convert"
+        },
+        {
+          "wait": "status",
+          "until": "CSV generated"
+        },
+        {
+          "click": "download",
+          "downloads": "<file name>_converted.csv"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Closing the tool forgets the loaded files, so download before closing."
+  ]
+}

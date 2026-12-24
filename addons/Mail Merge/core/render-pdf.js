@@ -6,7 +6,7 @@ export const fontKey = (l) => `${l.fontFamily}|${faceStyle(l)}`;
 
 // jsPDF's built-in fonts only cover Windows-1252. Swap typographic characters for plain ones.
 const PLAIN = { "\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u2026": "...", "\u00a0": " ", "\u2022": "\u00b7" };
-const toPdfText = (s) => s.replace(/[\u2018\u2019\u201c\u201d\u2013\u2014\u2026\u00a0\u2022]/g, (c) => PLAIN[c]);
+export const toPdfText = (s) => s.replace(/[\u2018\u2019\u201c\u201d\u2013\u2014\u2026\u00a0\u2022]/g, (c) => PLAIN[c]);
 
 function eachLine(pages, fn) {
   for (const page of pages) for (const block of page.blocks) for (const line of block.lines) fn(line, block);

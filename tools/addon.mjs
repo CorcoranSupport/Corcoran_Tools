@@ -3,16 +3,23 @@
 //   node tools/addon.mjs list
 //   node tools/addon.mjs add <addon-dir>    copy (or update) an addon folder into addons/
 //   node tools/addon.mjs remove <folder>    delete an installed addon folder
-//   node tools/addon.mjs sync               write addons/registry.json (only needed on a plain static host)
+//   node tools/addon.mjs sync               write addons/registry.json and the guide for AI agents (llms.txt,
+//                                           automation.json); only needed on a plain static host
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { scanAddons } from "./scan.mjs";
+import { writeGuide } from "./agent-guide.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const addonsDir = path.join(root, "addons");
 const fail = (m) => { console.error("Error: " + m); process.exit(1); };
-const sync = () => fs.writeFileSync(path.join(addonsDir, "registry.json"), JSON.stringify({ addons: scanAddons(addonsDir) }, null, 2) + "\n");
+const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+const sync = () => {
+  fs.writeFileSync(path.join(addonsDir, "registry.json"), JSON.stringify({ addons: scanAddons(addonsDir) }, null, 2) + "\n");
+  // The guide is written for the address the site is published at ("homepage" in package.json).
+  for (const problem of writeGuide(root, pkg.homepage, pkg.title)) console.warn("Guide: " + problem);
+};
 const [cmd, arg] = process.argv.slice(2);
 
 switch (cmd) {
@@ -48,7 +55,7 @@ switch (cmd) {
   }
   case "sync":
     sync();
-    console.log("Wrote addons/registry.json");
+    console.log("Wrote addons/registry.json, llms.txt and automation.json");
     break;
   default:
     fail("usage: addon.mjs list | add <dir> | remove <folder> | sync");

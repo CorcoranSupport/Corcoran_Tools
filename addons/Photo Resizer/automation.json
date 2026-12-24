@@ -1,0 +1,48 @@
+{
+  "summary": "Makes photos fit Listing Data Entry: at least 1500 pixels on the shorter side, under 20 MB, JPEG or PNG. WebP and HEIC photos become JPEG. It starts as soon as photos are given and downloads the result by itself.",
+  "controls": [
+    {
+      "id": "prefix",
+      "kind": "input",
+      "selector": "#folder-path",
+      "does": "The name put in front of a single downloaded photo, and the name of the .zip and the folder inside it for several. Letters, digits, _ and - only. Starts as Photos_Resized and is remembered in the browser."
+    },
+    {
+      "id": "photos",
+      "kind": "file",
+      "selector": "#file-input",
+      "does": "The photos: .jpg, .jpeg, .png, .webp or .heic. Setting them starts the work at once. One photo downloads as <prefix>_<photo name>; several download together as <prefix>.zip."
+    },
+    {
+      "id": "status",
+      "kind": "output",
+      "selector": "#status",
+      "does": "Progress while working, then \"Done! ...\" naming the downloaded file, or the error."
+    }
+  ],
+  "recipes": [
+    {
+      "goal": "The resized photos",
+      "steps": [
+        {
+          "fill": "prefix",
+          "value": "Photos_Resized",
+          "note": "optional: only to change the name"
+        },
+        {
+          "upload": "photos",
+          "what": "paths of the photos",
+          "downloads": "<prefix>_<photo name> for one photo, <prefix>.zip for several"
+        },
+        {
+          "wait": "status",
+          "until": "Done!"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "There is no button to press: the download follows the upload, after a few seconds for each large photo.",
+    "A photo that is already large enough and under 20 MB comes back unchanged apart from its name."
+  ]
+}

@@ -1,9 +1,12 @@
 {
   "name": "tools-dashboard",
+  "title": "Corcoran Tools Dashboard",
+  "homepage": "https://corcoransupport.github.io/Corcoran_Tools/",
   "private": true,
   "type": "module",
   "scripts": {
     "serve": "node tools/serve.mjs",
-    "addon": "node tools/addon.mjs"
+    "addon": "node tools/addon.mjs",
+    "test": "node --test"
   }
 }

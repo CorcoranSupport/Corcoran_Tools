@@ -12,6 +12,8 @@ export const FONT_SIZES = [6, 7, 8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 22, 24,
 
 // Formatting carried by every line of a layout.
 export const LINE_STYLE = { fontFamily: "Arial", fontSize: 11, bold: false, italic: false, underline: false, color: "#000000", align: "left" };
+// The size each layout starts at, in points (envelopes as Word sets them: delivery address 12, return address 10).
+export const START_SIZE = { labels: 11, envelopes: 12, return: 10, letters: 11 };
 
 const mm = (v) => Math.round((v / 25.4) * 10000) / 10000;
 

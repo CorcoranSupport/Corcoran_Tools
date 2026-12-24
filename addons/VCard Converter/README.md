@@ -6,6 +6,8 @@ Tools Dashboard addon (addon.json at the root). vCard 2.1 / 3.0 / 4.0 -> CSV.
     core/parse.js    unfolding, QP/CHARSET, params, groups, escapes
     core/convert.js  contacts -> rows; column ordering; CSV writer
     cli.js           node cli.js a.vcf [b.vcf] [-o out.csv] [--no-flatten] [--no-custom] [--photos]
+    mcp.js           the conversion as a tool for AI assistants (Tools Dashboard/mcp)
+    automation.json  the page's controls and steps, for agents driving the site (llms.txt)
     test/            node --test
 
 Output columns: Display/First/Middle/Last/Prefix/Suffix, Company, Department, Job Title, then numbered

@@ -1,0 +1,105 @@
+{
+  "summary": "Cleans a PropertyShark property export into a mailing list: keeps the address and owner mailing columns, rewrites owner names as First Last, and restores leading zeros in ZIP codes. Load the export, press Clean, download.",
+  "controls": [
+    {
+      "id": "export",
+      "kind": "file",
+      "selector": "[data-ref=\"input\"]",
+      "does": "The PropertyShark export: .xlsx, .xls or .csv. Its first sheet is used."
+    },
+    {
+      "id": "file-info",
+      "kind": "output",
+      "selector": "[data-ref=\"fileinfo\"]",
+      "does": "The loaded file and its row count, for example \"export.xlsx (240 rows)\"."
+    },
+    {
+      "id": "step-trim",
+      "kind": "checkbox",
+      "selector": "[data-step=\"trim\"]",
+      "does": "Step: trim spaces and treat N/A and similar as blank. On to start with."
+    },
+    {
+      "id": "step-owner-name",
+      "kind": "checkbox",
+      "selector": "[data-step=\"owner-name\"]",
+      "does": "Step: rewrite Owner Name for Mailing as First Last. On to start with."
+    },
+    {
+      "id": "step-zip",
+      "kind": "checkbox",
+      "selector": "[data-step=\"zip\"]",
+      "does": "Step: put back the leading zeros Excel drops from ZIP codes. On to start with."
+    },
+    {
+      "id": "step-keep-columns",
+      "kind": "checkbox",
+      "selector": "[data-step=\"keep-columns\"]",
+      "does": "Step: keep only the address, owner-occupied and owner mailing columns. On to start with."
+    },
+    {
+      "id": "clean",
+      "kind": "button",
+      "selector": "[data-ref=\"run\"]",
+      "does": "Runs the checked steps on the loaded export.",
+      "when": "an export is loaded (disabled until then)"
+    },
+    {
+      "id": "preview",
+      "kind": "output",
+      "selector": "[data-ref=\"preview\"]",
+      "does": "A table of the first 25 cleaned rows.",
+      "when": "Clean has been pressed"
+    },
+    {
+      "id": "download-xlsx",
+      "kind": "button",
+      "selector": "[data-ref=\"dl-xlsx\"]",
+      "does": "Downloads the cleaned list as <export name>-cleaned.xlsx. ZIP codes are text, so Excel keeps their zeros.",
+      "when": "Clean has been pressed"
+    },
+    {
+      "id": "download-csv",
+      "kind": "button",
+      "selector": "[data-ref=\"dl-csv\"]",
+      "does": "Downloads the cleaned list as <export name>-cleaned.csv.",
+      "when": "Clean has been pressed"
+    },
+    {
+      "id": "status",
+      "kind": "output",
+      "selector": "[data-ref=\"status\"]",
+      "does": "What just happened: \"Loaded 240 rows. ...\", then \"240 rows in -> 240 rows out, 10 columns. ...\" with one line per step, or the error."
+    }
+  ],
+  "recipes": [
+    {
+      "goal": "The cleaned mailing list as an Excel file",
+      "steps": [
+        {
+          "upload": "export",
+          "what": "path of the PropertyShark export"
+        },
+        {
+          "wait": "status",
+          "until": "Loaded"
+        },
+        {
+          "click": "clean"
+        },
+        {
+          "wait": "status",
+          "until": "rows out"
+        },
+        {
+          "click": "download-xlsx",
+          "downloads": "<export name>-cleaned.xlsx"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Closing the tool forgets the loaded export, so download before closing.",
+    "Excel drops the leading zeros of ZIP codes again when it opens a CSV. Use the XLSX download if the file is going to Excel or into Mail Merge."
+  ]
+}

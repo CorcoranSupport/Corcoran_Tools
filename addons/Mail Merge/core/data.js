@@ -10,7 +10,55 @@ function columnLetter(i) {
   return s;
 }
 
-const isZipColumn = (name) => /zip|postal/i.test(name);
+// ---- ZIP codes ---------------------------------------------------------------------------------------
+// Excel keeps 08108 as the number 8108, so a ZIP code loses its leading zeros on the way in.
+
+const ZIP_NAME = /zip/i, POSTAL_NAME = /postal|post ?code/i;
+// Columns that hold ZIP / postal codes, going by their name.
+export const isZipColumn = (name) => ZIP_NAME.test(String(name)) || POSTAL_NAME.test(String(name));
+
+// A ZIP code the way it should read: 8108 -> 08108, 8108-1234 -> 08108-1234, 8108.0 -> 08108.
+// usOnly (the column is sure to hold US codes) also takes forms that could be a foreign postal code:
+// a ZIP+4 that lost its hyphen (81081234 -> 08108-1234) and one starting with three digits (601-1234 -> 00601-1234).
+// Anything that does not look like a US ZIP code comes back as it was, only trimmed.
+export function fixZip(value, { usOnly = true } = {}) {
+  const v = String(value ?? "").trim().replace(/^(\d+)\.0+$/, "$1"); // a number that arrived as 8108.0
+  if (/^\d{3,5}$/.test(v)) return v.padStart(5, "0");
+  const plus4 = v.match(usOnly ? /^(\d{3,5})\s*-\s*(\d{4})$/ : /^(\d{4,5})\s*-\s*(\d{4})$/);
+  if (plus4) return `${plus4[1].padStart(5, "0")}-${plus4[2]}`;
+  if (usOnly && /^\d{7,9}$/.test(v)) return `${v.padStart(9, "0").slice(0, 5)}-${v.padStart(9, "0").slice(5)}`;
+  return v;
+}
+
+const US_STATES = new Set(("AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY " +
+  "PR VI GU AS MP AA AE AP ALABAMA ALASKA ARIZONA ARKANSAS CALIFORNIA COLORADO CONNECTICUT DELAWARE FLORIDA GEORGIA HAWAII IDAHO ILLINOIS INDIANA IOWA KANSAS KENTUCKY LOUISIANA MAINE " +
+  "MARYLAND MASSACHUSETTS MICHIGAN MINNESOTA MISSISSIPPI MISSOURI MONTANA NEBRASKA NEVADA OHIO OKLAHOMA OREGON PENNSYLVANIA TENNESSEE TEXAS UTAH VERMONT VIRGINIA WASHINGTON WISCONSIN WYOMING").split(" ")
+  .concat(["NEW HAMPSHIRE", "NEW JERSEY", "NEW MEXICO", "NEW YORK", "NORTH CAROLINA", "NORTH DAKOTA", "RHODE ISLAND", "SOUTH CAROLINA", "SOUTH DAKOTA", "WEST VIRGINIA", "DISTRICT OF COLUMBIA", "PUERTO RICO"]));
+// "NJ", "n.j." or "New Jersey": a state (or territory, or military post office) of the United States.
+export const isUsState = (v) => US_STATES.has(String(v ?? "").toUpperCase().replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim());
+
+const stem = (name, words) => String(name).toLowerCase().replace(/['\u2019]/g, "").replace(words, " ").replace(/[^a-z0-9]+/g, " ").trim();
+const STATE_WORD = /\b(state|province|region|st)\b/i;
+// The state column that belongs to a ZIP column ("Owner's Zip" -> "Owner's State"), else the only state column there is.
+export function stateColumnFor(zipColumn, columns) {
+  const states = columns.filter((c) => STATE_WORD.test(c) && !isZipColumn(c));
+  const want = stem(zipColumn, /zip ?code|zip\s*\+\s*4|zip|postal ?code|post ?code|postal/g);
+  return states.find((c) => stem(c, /\b(state|province|region|st)\b/g) === want) || (states.length === 1 ? states[0] : null);
+}
+
+// -> (column, value, record) => the cell as it should be kept, whether read from the file or typed in the
+// list. ZIP columns get their zeros back - unless the row's state column says the address is abroad, where
+// the postal code is not a ZIP code and nothing may be added to it. Only a column called "zip" is trusted
+// to hold nothing but US codes; a "postal code" column gets the cautious rules (see fixZip).
+export function cellTidier(columns) {
+  const zips = new Map(columns.filter(isZipColumn).map((c) => [c, { state: stateColumnFor(c, columns), usOnly: ZIP_NAME.test(c) }]));
+  return (column, value, record = {}) => {
+    const rule = zips.get(column), text = String(value ?? "");
+    if (!rule) return text;
+    const state = rule.state ? String(record[rule.state] ?? "").trim() : "";
+    return state && !isUsState(state) ? text.trim() : fixZip(text, { usOnly: rule.usOnly });
+  };
+}
 
 export function tableFromRows(rows) {
   const data = (rows || []).filter((r) => Array.isArray(r) && r.some((v) => cell(v) !== ""));
@@ -34,18 +82,42 @@ export function tableFromRows(rows) {
     index.push(i);
   }
 
+  const tidy = cellTidier(columns);
   const records = body.map((r) => {
     const rec = {};
     columns.forEach((name, c) => {
-      let v = cell(r[index[c]]);
-      // Excel stores 07030 as the number 7030; put the leading zeros back.
-      if (isZipColumn(name) && /^\d{3,4}$/.test(v)) v = v.padStart(5, "0");
-      rec[name] = v;
+      rec[name] = cell(r[index[c]]);
     });
+    for (const name of columns) rec[name] = tidy(name, rec[name], rec);
     return rec;
   });
   return { columns, records };
 }
+
+// ---- looking the list over and correcting it ---------------------------------------------------------
+
+// A copy of the list as loaded, kept to show what was changed and to undo it.
+export const copyRecords = (records) => records.map((r) => ({ ...r }));
+
+const same = (a, b) => String(a ?? "") === String(b ?? "");
+
+// How many cells differ from the list as it was loaded.
+export function countEdits(records, original, columns) {
+  let n = 0;
+  records.forEach((r, i) => { for (const c of columns) if (!same(r[c], original[i]?.[c])) n++; });
+  return n;
+}
+export const isEdited = (records, original, row, column) => !same(records[row]?.[column], original[row]?.[column]);
+
+// The rows (as positions in the list) with the text in any cell; every row for an empty search.
+export function findRows(records, columns, query) {
+  const q = String(query ?? "").trim().toLowerCase();
+  const all = records.map((_, i) => i);
+  return q ? all.filter((i) => columns.some((c) => String(records[i][c] ?? "").toLowerCase().includes(q))) : all;
+}
+
+// Back to spreadsheet rows, column names first.
+export const rowsFromTable = (columns, records) => [[...columns], ...records.map((r) => columns.map((c) => String(r[c] ?? "")))];
 
 const norm = (s) => s.toLowerCase().replace(/['\u2019]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 

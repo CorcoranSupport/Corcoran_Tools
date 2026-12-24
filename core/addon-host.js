@@ -9,6 +9,9 @@
 //   ctx = { baseUrl, close() }
 //   clear: true adds a Clear button that mounts the addon again from scratch (mount must be safe to call twice);
 //   onReset() runs first, for anything a fresh mount would bring back (saved settings, timers, listeners).
+//
+// For scripts and AI agents that drive the page (see llms.txt): index.html#<addon id> opens that tool, each
+// tool's window carries data-addon="<id>" and data-state="loading|ready|error", and each card's button data-open="<id>".
 
 const REGISTRY_URL = "./addons/registry.json";
 const SIZE_CLASS = { small: "modal-container", large: "modal-container-large", xl: "modal-container-xl" };
@@ -45,6 +48,7 @@ function openModal(addon) {
 
 function closeModal(addon) {
   addon.modal.overlay.style.display = "none";
+  if (location.hash.slice(1) === addon.id) history.replaceState(null, "", location.pathname + location.search); // a reload should not reopen it
   setFullscreen(addon, false); // a hidden full-screen tool must not keep the dashboard from scrolling
   armClear(addon, false);
   try { addon.instance?.onClose?.(); } catch (e) { console.error(`[${addon.id}] onClose failed`, e); }
@@ -92,6 +96,7 @@ function buildModal(addon) {
   const full = el("button", "modal-fullscreen");
   const close = el("button", "close-modal", "\u00d7");
   const body = el("div", "addon-body");
+  overlay.dataset.addon = addon.id;
   full.type = close.type = "button";
   close.title = "Close";
   box.append(...(clear ? [clear] : []), full, close, body);
@@ -115,14 +120,17 @@ function buildModal(addon) {
 }
 
 async function mountAddon(addon) {
-  const body = addon.modal.body;
+  const { body, overlay } = addon.modal;
+  overlay.dataset.state = "loading";
   body.textContent = "Loading\u2026";
   try {
     await Promise.all([...(addon.styles || []).map((s) => loadStyle(resolveUrl(addon.baseUrl, s))), ...(addon.scripts || []).map((s) => loadScript(resolveUrl(addon.baseUrl, s)))]);
     const mod = await import(resolveUrl(addon.baseUrl, addon.entry));
     body.textContent = "";
     addon.instance = (await mod.mount(body, { baseUrl: addon.baseUrl, close: () => closeModal(addon) })) || {};
+    overlay.dataset.state = "ready";
   } catch (e) {
+    overlay.dataset.state = "error";
     console.error(`[${addon.id}] failed to mount`, e);
     body.replaceChildren(el("div", "addon-load-error", `Could not load ${addon.name}: ${e.message}`));
     addon.mounting = null; // allow retry on next open
@@ -135,6 +143,7 @@ function renderCard(addon) {
   const meta = el("div", "card-meta");
   meta.append(el("div", `card-icon icon-${color}`, addon.icon || "\ud83e\udde9"), el("h3", "", addon.name), el("p", "", addon.description || ""));
   const btn = el("button", `launch-action-btn icon-${color}`, `Open ${addon.name}`);
+  btn.dataset.open = addon.id;
   btn.addEventListener("click", () => openModal(addon));
   card.append(meta, btn);
   card.dataset.search = [addon.name, addon.description, ...(addon.keywords || [])].join(" ").toLowerCase();
@@ -178,6 +187,13 @@ document.addEventListener("keydown", (e) => {
 });
 searchInput.addEventListener("input", applySearch);
 
+// index.html#mail-merge opens that tool straight away: a link, a bookmark, or a script driving the page.
+function openFromAddress() {
+  const addon = addons.find((a) => a.id === decodeURIComponent(location.hash.slice(1)));
+  if (addon) openModal(addon);
+}
+window.addEventListener("hashchange", openFromAddress);
+
 let addons = [];
 if (location.protocol === "file:") {
   noResults.textContent = "Addons can't load from a file:// page. Double-click \"Start Dashboard.bat\" (or run: node tools/serve.mjs) and open http://localhost:8080/";
@@ -185,6 +201,7 @@ if (location.protocol === "file:") {
 } else try {
   addons = await loadAddons();
   addons.forEach((a) => grid.appendChild(renderCard(a)));
+  openFromAddress();
   if (!addons.length) { noResults.textContent = "No addons installed. Copy an addon folder into the addons folder."; noResults.style.display = "block"; }
 } catch (e) {
   console.error(e);

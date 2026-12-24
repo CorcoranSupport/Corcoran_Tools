@@ -13,6 +13,7 @@ letters. Ships as a Tools Dashboard addon. Nothing is uploaded; the list stays i
      Drag either address or the stamp in the preview to move it; Reset positions puts them back.
    - Letters: paper size and Word's margin presets.
 2. Select Recipients - drop an .xlsx / .xls / .csv. The first row holds the column names.
+   "View or edit the list" shows every row; click a cell to correct it.
 3. Insert Merge Fields - click in the layout box, click a column name to insert it as `«Column»`,
    and type anything else. "Address Block" and "Greeting Line" insert a ready-made block.
    Each line has its own font, size, bold, italic, underline, colour and alignment: put the cursor on
@@ -26,7 +27,11 @@ letters. Ships as a Tools Dashboard addon. Nothing is uploaded; the list stays i
 
 - A line whose fields are all empty is dropped, with any text typed on it ("Apt «Unit»").
   Blank rows are skipped.
-- ZIP codes that lost their leading zero in Excel (7030) are padded back to 5 digits.
+- ZIP codes get their leading zeros back. Excel keeps 08108 as the number 8108; in a column named like a
+  ZIP or postal code, 8108 becomes 08108, 8108-1234 becomes 08108-1234 and 8108.0 becomes 08108 (and in a
+  column called "zip", 81081234 becomes 08108-1234). The same happens to a ZIP code typed in "View or edit
+  the list". A row whose state column holds something that is not a US state is an address abroad: its
+  postal code is left exactly as it came.
 - Spaces typed at the start of a line and blank lines typed above the text are kept, so an address can
   be moved across or down (for example to clear something pre-printed on the envelope). Blank lines at
   the bottom do nothing.
@@ -38,6 +43,12 @@ letters. Ships as a Tools Dashboard addon. Nothing is uploaded; the list stays i
 - An envelope shows whatever there is. With the Delivery address box empty, every recipient gets an
   envelope with the return address alone (the summary line says so); with no return address, only the
   delivery address. Before a list is chosen the preview shows both boxes as typed.
+- Corrections made in "View or edit the list" are used for the merge straight away and are marked in
+  yellow. They change the list held in the tool only: the file on the computer is never touched, and a
+  page reload, Clear or loading another file drops them. "Download as Excel" saves the corrected list as
+  a new file (`<list>-corrected.xlsx`, current sheet, everything as text so ZIP codes keep leading zeros);
+  "Undo all changes" puts the sheet back as it was loaded. Each sheet of a workbook keeps its own
+  corrections while the file is loaded. The list shows 100 rows at a time, with a Find box.
 - "Start at" makes that recipient the first label, envelope or letter; earlier ones are left out.
 - Labels and envelopes: text that is too long is wrapped, then shrunk (down to 6 pt) unless that option
   is off; anything that still does not fit is outlined in red in the preview.
@@ -88,6 +99,9 @@ This folder is itself the Tools Dashboard addon (addon.json at the root).
 
     addon.json  index.js  styles.css   addon manifest + UI: mount(container, ctx)
     ui/editor.js         line editor with per-line formatting
+    ui/list-editor.js    the recipient list as a table: view, find, correct cells
+    mcp.js               the same merge as tools for AI assistants (Tools Dashboard/mcp)
+    automation.json      the page's controls and steps, for agents driving the site (llms.txt)
     ui/fonts.js          installed fonts, font files for PDF
     core/formats.js      fonts, envelope sizes, letter paper and margins
     core/labels.js       label products -> page geometry, custom label validation

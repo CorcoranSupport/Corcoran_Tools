@@ -1,12 +1,13 @@
-import { ENVELOPES, ENVELOPE_LIMITS, FONT_SIZES, MARGINS, PAPERS, envelopeFormat, fontCss, letterFormat } from "./core/formats.js";
+import { ENVELOPES, ENVELOPE_LIMITS, FONT_SIZES, MARGINS, PAPERS, START_SIZE, envelopeFormat, fontCss, letterFormat } from "./core/formats.js";
 import { AVERY_5160, CUSTOM_FIELDS, CUSTOM_VENDOR, customProduct, describeProduct, labelFormat, productFromRow, productValues } from "./core/labels.js";
-import { suggestGreeting, suggestTemplate, tableFromRows } from "./core/data.js";
+import { copyRecords, countEdits, cellTidier, rowsFromTable, suggestGreeting, suggestTemplate, tableFromRows } from "./core/data.js";
 import { fieldToken, unknownFields } from "./core/template.js";
 import { LINE_HEIGHT, envelopePlaces, envelopeSample, guides, layout, stampRect, textExtent } from "./core/layout.js";
 import { PAGE_CSS, pageHtml, printDocument } from "./core/render-html.js";
 import { fontsToEmbed, renderPdf, unsupportedInPdf } from "./core/render-pdf.js";
 import { DOCX_MIME, dataUrlBytes, flowOverlaps, framesNeeded, renderDocx } from "./core/render-docx.js";
 import { createEditor } from "./ui/editor.js";
+import { createListEditor } from "./ui/list-editor.js";
 import { allFonts, canListFonts, fontFiles, installedFonts } from "./ui/fonts.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -104,6 +105,9 @@ const TEMPLATE = `
           <div class="mm-fileinfo" data-ref="fileinfo"></div></div>
         <input type="file" data-ref="input" accept=".xlsx,.xls,.csv" style="display:none">
         <div class="mm-row hidden" data-ref="sheet-row"><span class="mm-label">Sheet</span><select data-ref="sheet"></select></div>
+        <div class="mm-buttons hidden" data-ref="list-row">
+          <button type="button" class="mm-btn" data-ref="view-list" title="See every row of the list and correct anything that is wrong">View or edit the list</button>
+        </div>
       </section>
 
       <section class="mm-step">
@@ -195,6 +199,7 @@ const TEMPLATE = `
       </div>
       <div class="mm-stage" data-ref="stage"></div>
     </div>
+    <div class="mm-list hidden" data-ref="list"></div>
   </div>`;
 
 export function mount(root) {
@@ -211,6 +216,8 @@ export function mount(root) {
     envelopeCustom: { width: Number(saved.envelopeCustom?.width) || 9.5, height: Number(saved.envelopeCustom?.height) || 4.125 },
     paper: byId(PAPERS, saved.paper).id, margins: byId(MARGINS, saved.margins).id,
     workbook: null, fileName: "", baseName: "mail-merge", columns: [], records: [],
+    original: [], // the rows as they were loaded, to show and undo corrections made in the list
+    tables: new Map(), // sheet name -> { columns, records, original }: corrections survive a look at another sheet
     format: null, page: 0, result: { pages: [], stats: null }, active: null,
     stamp: null, // { data (PNG data URL), src (blob URL of the same picture), name, ratio (height / width), width (inches) }
     // Where the return address and the stamp were dragged to on the envelope; null = the usual place.
@@ -268,10 +275,10 @@ export function mount(root) {
     onSelect: (editor) => { state.active = editor; syncBar(); },
   };
   const editors = {
-    labels: createEditor($("ed-labels"), { base: { fontSize: 11 }, ...hooks }),
-    envelopes: createEditor($("ed-envelopes"), { base: { fontSize: 12 }, ...hooks }),
-    return: createEditor($("ed-return"), { base: { fontSize: 10 }, ...hooks }),
-    letters: createEditor($("ed-letters"), { base: { fontSize: 11 }, ...hooks }),
+    labels: createEditor($("ed-labels"), { base: { fontSize: START_SIZE.labels }, ...hooks }),
+    envelopes: createEditor($("ed-envelopes"), { base: { fontSize: START_SIZE.envelopes }, ...hooks }),
+    return: createEditor($("ed-return"), { base: { fontSize: START_SIZE.return }, ...hooks }),
+    letters: createEditor($("ed-letters"), { base: { fontSize: START_SIZE.letters }, ...hooks }),
   };
   const shownEditors = () => (state.kind === "envelopes" ? [editors.return, editors.envelopes] : [editors[state.kind]]);
 
@@ -533,6 +540,7 @@ export function mount(root) {
   // ---- merge + preview ---------------------------------------------------------------------------
   function refresh() {
     clearTimeout(timer);
+    timer = 0;
     state.format = currentFormat();
     const chosen = settings();
     state.result = layout(state.format, state.records, chosen, measure);
@@ -643,12 +651,23 @@ export function mount(root) {
 
   const readSheet = (name) => tableFromRows(XLSX.utils.sheet_to_json(state.workbook.Sheets[name], { header: 1, defval: "", raw: false, blankrows: false }));
 
+  function showFileInfo() {
+    const edits = countEdits(state.records, state.original, state.columns);
+    $("fileinfo").textContent = `${state.fileName} \u00b7 ${plural(state.records.length, "row")}, ${plural(state.columns.length, "column")}${edits ? ` \u00b7 ${plural(edits, "cell")} changed here` : ""}`;
+    $("list-row").classList.toggle("hidden", !state.columns.length);
+  }
+
   function useSheet(name) {
-    const { columns, records } = readSheet(name);
-    state.columns = columns; state.records = records; state.page = 0;
+    if (!state.tables.has(name)) {
+      const table = readSheet(name);
+      state.tables.set(name, { ...table, original: copyRecords(table.records) });
+    }
+    const { columns, records, original } = state.tables.get(name);
+    state.columns = columns; state.records = records; state.original = original; state.page = 0;
+    listEditor.close();
     $("startAt").value = 1;
     const filled = suggest();
-    $("fileinfo").textContent = `${state.fileName} \u00b7 ${plural(records.length, "row")}, ${plural(columns.length, "column")}`;
+    showFileInfo();
     renderFields();
     syncBar();
     refresh();
@@ -660,6 +679,7 @@ export function mount(root) {
   async function load(file) {
     try {
       state.workbook = await readWorkbook(file);
+      state.tables = new Map();
       state.fileName = file.name;
       state.baseName = file.name.replace(/\.[^.]+$/, "") || "mail-merge";
       const names = state.workbook.SheetNames;
@@ -681,6 +701,17 @@ export function mount(root) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
   const summary = () => `${plural(state.result.stats.recipients, "recipient")} on ${plural(state.result.pages.length, state.format.unit)}`;
+
+  // The list as it now stands, corrections included, as a new Excel file. Everything is saved as text,
+  // so ZIP codes keep their leading zeros.
+  function downloadList() {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rowsFromTable(state.columns, state.records)), $("sheet").value || "List");
+    const name = `${state.baseName}-corrected.xlsx`;
+    save(new Blob([XLSX.write(book, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), name);
+    return name;
+  }
+  const listEditor = createListEditor($("list"), { onEdit: () => { showFileInfo(); refreshSoon(); }, onDownload: downloadList, tidy: (column, value, record) => cellTidier(state.columns)(column, value, record) });
 
   function print() {
     printFrame?.remove();
@@ -747,6 +778,10 @@ export function mount(root) {
   $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("hover"); if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]); });
   $("input").addEventListener("change", (e) => { if (e.target.files[0]) load(e.target.files[0]); });
   $("sheet").addEventListener("change", (e) => useSheet(e.target.value));
+  $("view-list").addEventListener("click", () => listEditor.open({
+    title: `${state.fileName}${state.workbook.SheetNames.length > 1 ? ` \u00b7 ${$("sheet").value}` : ""}`,
+    columns: state.columns, records: state.records, original: state.original,
+  }));
   for (const name of ["startAt", "x", "y", "shrink", "valign"]) $(name).addEventListener("input", refreshSoon);
   for (const name of ["x", "y"]) $(name).addEventListener("change", persist);
   $("stage").addEventListener("pointerdown", startDrag);
@@ -847,7 +882,11 @@ export function mount(root) {
     }
   });
 
-  const guard = (fn) => async () => { try { await fn(); } catch (e) { console.error(e); setStatus("That did not work: " + e.message, BAD); } };
+  // Typing is merged a moment later (refreshSoon). A save pressed inside that moment must still save what was typed.
+  const settle = () => { if (timer) refresh(); };
+  const guard = (fn) => async () => {
+    try { settle(); if (state.result.pages.length) await fn(); } catch (e) { console.error(e); setStatus("That did not work: " + e.message, BAD); }
+  };
   $("print").addEventListener("click", guard(print));
   $("pdf").addEventListener("click", guard(savePdf));
   $("docx").addEventListener("click", guard(saveDocx));

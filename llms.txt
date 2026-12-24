@@ -1,0 +1,265 @@
+# Corcoran Tools Dashboard
+
+> Tools that run entirely in the visitor's browser. There is no server-side API and no login: to use a tool, drive the page with a browser. Files are read in the page and are not uploaded anywhere; results arrive as browser downloads.
+
+This file is for AI agents and scripts that operate the site through a browser they control (Playwright, Puppeteer, a browsing agent). It lists every tool, the page elements that work it, and the steps for common jobs. The same information as data: https://corcoransupport.github.io/Corcoran_Tools/automation.json
+
+## How to drive the site
+
+- Site: https://corcoransupport.github.io/Corcoran_Tools/
+- Each tool has its own address, the site address followed by # and the tool's id. Loading it opens the tool. On the front page, `[data-open]` matches one button per tool.
+- A tool is ready when its ready selector matches. Everything belonging to a tool is inside its container, `[data-addon="<id>"]`; the selectors below are CSS and are given relative to it.
+- Files go in through file inputs and come out as browser downloads, so the browser must be able to set files on an input and to keep downloads. Nothing is sent to a server.
+- `.modal-clear`: Inside a tool's container: resets the tool to how it starts. Needs two clicks (the second confirms). Not every tool has it.
+- `.close-modal`: Inside a tool's container: closes the tool and returns to the list of tools. Some tools forget their file when closed, so close only when the job is done.
+- Some settings are remembered in the browser between visits. A new browser profile starts from the defaults.
+
+Kinds of control:
+
+- file: A file input, usually hidden. Set the files on it directly; do not click it (Playwright setInputFiles, Puppeteer uploadFile, CDP DOM.setFileInputFiles).
+- button: Click it.
+- select: A drop-down or list. Choose an option by its value, or by its visible label where the guide says so.
+- input: A text or number box. Fill it, then fire its change event (or press Tab) so the page takes the value.
+- checkbox: A checkbox or radio button. Check or uncheck it.
+- editor: A text box made of lines (contenteditable). Click it, select all, type; Enter starts a new line.
+- output: Text the page writes. Read it; never type into it.
+
+## Example
+
+The first job of Mail Merge, as a Playwright script. Replace the "<...>" values. The other jobs follow the same pattern.
+
+```js
+// Mail Merge: Avery 5160 address labels as a PDF
+import { chromium } from "playwright";
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ acceptDownloads: true });
+// Runs something that makes the page download a file, and saves the file in the current folder.
+const download = async (trigger) => {
+  const [file] = await Promise.all([page.waitForEvent("download"), trigger()]);
+  await file.saveAs(file.suggestedFilename());
+  console.log("saved", file.suggestedFilename());
+};
+
+await page.goto("https://corcoransupport.github.io/Corcoran_Tools/#mail-merge");
+const tool = page.locator('[data-addon="mail-merge"][data-state="ready"]');
+await tool.waitFor();
+await tool.locator('[data-kind="labels"]').click();
+await tool.locator('[data-ref="input"]').setInputFiles("<path of the Excel or CSV list>");
+await tool.locator('[data-ref="status"]').filter({ hasText: "List loaded" }).waitFor();
+console.log(await tool.locator('[data-ref="stats"]').innerText());
+await download(() => tool.locator('[data-ref="pdf"]').click()); // <list name>-labels.pdf
+await browser.close();
+```
+
+## Tools
+
+### Home Platform CSV Tool (`home-platform-csv`)
+
+Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, press Process Contacts, then download.
+
+- Open: https://corcoransupport.github.io/Corcoran_Tools/#home-platform-csv
+- Ready when this matches: `[data-addon="home-platform-csv"][data-state="ready"]`
+
+Controls (selectors are inside `[data-addon="home-platform-csv"]`):
+
+- `files` (file): `#file-upload`. Up to three contact files: .csv, .xlsx, .xls or .vcf. The page says which export format it detected for each.
+- `process` (button): the button with the text "Process Contacts". Standardises and de-duplicates the loaded contacts. A message such as "Processed 2 contacts!" appears when it has finished.
+- `download` (button): the button with the text "Generate CSV Template". Downloads the processed contacts as HOME_Import_Contacts.csv, the layout Home Platform imports. Available when Process Contacts has finished.
+
+To get: The contacts as a Home Platform import CSV
+
+1. Set `files` to <path of the contacts file>.
+2. Click `process`.
+3. Click `download`. The browser downloads HOME_Import_Contacts.csv.
+
+Notes:
+
+- This tool was built separately and has no fixed element names beyond the file input, so its buttons are found by their text.
+- Columns it cannot recognise may need mapping by hand on the screen before processing; read the page after loading a file.
+
+### Mail Merge (`mail-merge`)
+
+Mail merge as in Microsoft Word: turns an Excel or CSV list into address labels, envelopes or letters, one per row, saved as a PDF or a Word document. Choose what to make, load the list, adjust the layout, save.
+
+- Open: https://corcoransupport.github.io/Corcoran_Tools/#mail-merge
+- Ready when this matches: `[data-addon="mail-merge"][data-state="ready"]`
+
+Controls (selectors are inside `[data-addon="mail-merge"]`):
+
+- `kind-labels` (button): `[data-kind="labels"]`. Make labels. This is what a new browser starts with.
+- `kind-envelopes` (button): `[data-kind="envelopes"]`. Make envelopes.
+- `kind-letters` (button): `[data-kind="letters"]`. Make letters, one page per recipient.
+- `list` (file): `[data-ref="input"]`. The recipient list: .xlsx, .xls or .csv, with the column names in its first row. Loading it fills in a name and address layout from the column names when it recognises them.
+- `list-info` (output): `[data-ref="fileinfo"]`. The loaded file, for example "contacts.xlsx · 12 rows, 9 columns".
+- `sheet` (select): `[data-ref="sheet"]`. Which sheet of the workbook to use. Its values are the sheet names. Available when the file has more than one sheet.
+- `field` (button): `[data-ref="fields"] [data-field]`. One button per column of the list (its data-field attribute is the column name, so [data-field="City"] is the City column). Clicking one inserts that field where the cursor is in the layout box last clicked. Available when a list is loaded.
+- `label-vendor` (select): `[data-ref="vendor"]`. Labels: the vendor, as in Word's Label Options. Its values are the vendor names, for example "Avery US Letter" (the default). The full list arrives a moment after the tool opens.
+- `label-search` (input): `[data-ref="product-search"]`. Labels: narrows the product list of the chosen vendor, for example "5163".
+- `label-product` (select): `[data-ref="product"]`. Labels: the product. Select it by its visible label, for example "5160 Address Labels" (the default); the option values are only positions in the list.
+- `label-info` (output): `[data-ref="info"]`. Labels: the product in use with its label size, page size and labels per sheet.
+- `envelope-size` (select): `[data-ref="envelope"]`. Envelopes: the size. Values: `10`, `6.75`, `monarch`, `9`, `11`, `12`, `14`, `dl`, `c3`, `c4`, `c5`, `c6`, `c65`, `b4`, `b5`, `b6`, `italian`, `a2`, `a6`, `a7`, `a9`, `6x9`, `9x12`, `10x13`, `custom`.
+- `envelope-width` (input): `[data-ref="env-w"]`. Envelopes: one side in inches. Available when the envelope size is custom.
+- `envelope-height` (input): `[data-ref="env-h"]`. Envelopes: the other side in inches. Available when the envelope size is custom.
+- `paper` (select): `[data-ref="paper"]`. Letters: the paper. Values: `letter`, `legal`, `executive`, `a4`, `a5`.
+- `margins` (select): `[data-ref="margins"]`. Letters: the margins. Values: `normal`, `narrow`, `moderate`, `wide`.
+- `layout-labels` (editor): `[data-ref="ed-labels"]`. Labels: what is printed on each label, one line per line. A field is written «Column Name» (the characters « and »), exactly as the column is named in the list. Each line is a direct child div of the box, so the first line is [data-ref="ed-labels"] > div:nth-child(1); the other layout boxes are built the same way.
+- `layout-envelope` (editor): `[data-ref="ed-envelopes"]`. Envelopes: the delivery address, with fields written «Column Name».
+- `return-address` (editor): `[data-ref="ed-return"]`. Envelopes: the return address printed top left on every envelope. Optional.
+- `layout-letter` (editor): `[data-ref="ed-letters"]`. Letters: the whole letter, with fields written «Column Name».
+- `unknown-fields` (output): `[data-ref="unknown"]`. A warning naming any «field» in the layout that is not a column of the list. Empty when all is well.
+- `font` (select): `[data-ref="font"]`. Font of the line the cursor is on, or of every selected line, in the layout box last clicked. Arial, Times New Roman and Courier New always work in a PDF.
+- `font-size` (select): `[data-ref="size"]`. Font size in points of the same lines.
+- `bold` (button): `[data-toggle="bold"]`. Bold on or off for the same lines. Italic and underline are [data-toggle="italic"] and [data-toggle="underline"]. A button that is on has the class active.
+- `align-center` (button): `[data-align="center"]`. Centres the same lines. Left and right are [data-align="left"] and [data-align="right"].
+- `stamp` (file): `[data-ref="stamp-input"]`. Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional.
+- `stamp-width` (input): `[data-ref="stamp-w"]`. Envelopes: width of the stamp picture in inches, 0.25 to 4. Available when a stamp picture is loaded.
+- `start-at` (input): `[data-ref="startAt"]`. The row of the list to start from. Rows before it are left out, and the row named here prints in the first position (the first label on the sheet, the first envelope, the first letter). Starts at 1.
+- `text-position` (select): `[data-ref="valign"]`. Labels: where the text sits in the height of each label. Values: `top`, `center`, `bottom`.
+- `delivery-x` (input): `[data-ref="x"]`. Envelopes: inches from the left edge to the delivery address, 0.25 or more.
+- `delivery-y` (input): `[data-ref="y"]`. Envelopes: inches from the top edge to the delivery address, 0.25 or more.
+- `shrink` (checkbox): `[data-ref="shrink"]`. Makes text smaller when it is too long for its label or envelope. On to start with.
+- `save-pdf` (button): `[data-ref="pdf"]`. Saves the merge as a PDF, ready to print: <list name>-labels.pdf, -envelopes.pdf or -letters.pdf. Available when there is something to merge (disabled until then).
+- `save-word` (button): `[data-ref="docx"]`. Saves the merge as a Word document that can be edited: <list name>-<kind>.docx. Available when there is something to merge.
+- `save-google` (button): `[data-ref="gdoc"]`. Saves a Word document laid out to survive being uploaded to Google Drive and opened with Google Docs: <list name>-<kind>-google-docs.docx. Available when there is something to merge.
+- `status` (output): `[data-ref="status"]`. What just happened, in a sentence: "List loaded ...", "Saved contacts-labels.pdf · 12 recipients on 1 sheet.", or what went wrong.
+- `stats` (output): `[data-ref="stats"]`. The size of the merge, for example "12 recipients · 1 sheet", and a warning when text is too long to fit.
+- `preview` (output): `[data-ref="stage"]`. The page being previewed. Each label or address is a .mmp-block element, each printed line a .mmp-line, so the merged text can be read from here to check it before saving.
+- `go-to-page` (input): `[data-ref="goto"]`. The number of the sheet, envelope or page shown in the preview. Available when there is something to merge.
+- `view-list` (button): `[data-ref="view-list"]`. Opens the list as a table to look over or correct. In the table, [data-l="find"] searches, each cell is td[data-r="<row from 0>"][data-c="<column from 0>"] and can be typed into, and [data-l="done"] closes it. Available when a list is loaded.
+
+To get: Avery 5160 address labels as a PDF
+
+1. Click `kind-labels`.
+2. Set `list` to <path of the Excel or CSV list>.
+3. Wait until `status` contains "List loaded".
+4. Read `stats` for how many recipients and sheets.
+5. Click `save-pdf`. The browser downloads <list name>-labels.pdf.
+
+To get: Size 10 envelopes with a return address, as a Word document
+
+1. Click `kind-envelopes`.
+2. In `envelope-size`, select `10`.
+3. Set `list` to <path of the Excel or CSV list>.
+4. Wait until `status` contains "List loaded".
+5. Type into `return-address`, one line each: <the lines of the return address>.
+6. Click `save-word`. The browser downloads <list name>-envelopes.docx.
+
+To get: A letter to every person on the list, as a PDF
+
+1. Click `kind-letters`.
+2. Set `list` to <path of the Excel or CSV list>.
+3. Wait until `status` contains "List loaded".
+4. Type into `layout-letter`, one line each: <the lines of the letter, with «Column Name» where a value from the list goes>.
+5. Click `save-pdf`. The browser downloads <list name>-letters.pdf.
+
+To get: Labels on another product, with a layout of your own
+
+1. Click `kind-labels`.
+2. In `label-vendor`, select <the vendor name, for example Avery US Letter>. (the vendor list fills in shortly after the tool opens)
+3. Fill `label-search` with <the product number, for example 5163>.
+4. In `label-product`, select the option labelled `5163 Shipping Labels`. (use the visible label of the product you want)
+5. Set `list` to <path of the Excel or CSV list>.
+6. Wait until `status` contains "List loaded".
+7. Type into `layout-labels`, one line each: <the lines of the label, with «Column Name» where a value from the list goes>.
+8. Click `save-pdf`. The browser downloads <list name>-labels.pdf.
+
+Notes:
+
+- Do not use the Print button ([data-ref="print"]): it opens the browser's print dialog, which stops automation. Save a PDF and print that.
+- To format one line (bold, a font, a size, centred), click that line's own div in the layout box first, not the box as a whole, then use the formatting control. To check, read the preview: the matching .mmp-line carries the formatting as inline style, for example font-weight:700.
+- The preview and stats follow an edit about a tenth of a second later, so wait that long before reading them. The save buttons always save what is in the boxes at the moment they are clicked.
+- The list has to arrive as a file. There is no box to paste rows into.
+- Blank rows of the list are skipped. ZIP codes that lost their leading zeros in Excel are shown and printed with them (8108 becomes 08108).
+- A line of the layout whose fields are all empty for a recipient is left out for that recipient.
+- What to make, the label product, the envelope size and the paper are remembered in the browser between visits.
+- The save buttons stay disabled until a list is loaded and the layout holds at least one field or some text.
+
+### Photo Resizer (`photo-resizer`)
+
+Makes photos fit Listing Data Entry: at least 1500 pixels on the shorter side, under 20 MB, JPEG or PNG. WebP and HEIC photos become JPEG. It starts as soon as photos are given and downloads the result by itself.
+
+- Open: https://corcoransupport.github.io/Corcoran_Tools/#photo-resizer
+- Ready when this matches: `[data-addon="photo-resizer"][data-state="ready"]`
+
+Controls (selectors are inside `[data-addon="photo-resizer"]`):
+
+- `prefix` (input): `#folder-path`. The name put in front of a single downloaded photo, and the name of the .zip and the folder inside it for several. Letters, digits, _ and - only. Starts as Photos_Resized and is remembered in the browser.
+- `photos` (file): `#file-input`. The photos: .jpg, .jpeg, .png, .webp or .heic. Setting them starts the work at once. One photo downloads as <prefix>_<photo name>; several download together as <prefix>.zip.
+- `status` (output): `#status`. Progress while working, then "Done! ..." naming the downloaded file, or the error.
+
+To get: The resized photos
+
+1. Fill `prefix` with `Photos_Resized`. (optional: only to change the name)
+2. Set `photos` to <paths of the photos>. The browser downloads <prefix>_<photo name> for one photo, <prefix>.zip for several.
+3. Wait until `status` contains "Done!".
+
+Notes:
+
+- There is no button to press: the download follows the upload, after a few seconds for each large photo.
+- A photo that is already large enough and under 20 MB comes back unchanged apart from its name.
+
+### PropertyShark Cleanup (`propertyshark-cleanup`)
+
+Cleans a PropertyShark property export into a mailing list: keeps the address and owner mailing columns, rewrites owner names as First Last, and restores leading zeros in ZIP codes. Load the export, press Clean, download.
+
+- Open: https://corcoransupport.github.io/Corcoran_Tools/#propertyshark-cleanup
+- Ready when this matches: `[data-addon="propertyshark-cleanup"][data-state="ready"]`
+
+Controls (selectors are inside `[data-addon="propertyshark-cleanup"]`):
+
+- `export` (file): `[data-ref="input"]`. The PropertyShark export: .xlsx, .xls or .csv. Its first sheet is used.
+- `file-info` (output): `[data-ref="fileinfo"]`. The loaded file and its row count, for example "export.xlsx (240 rows)".
+- `step-trim` (checkbox): `[data-step="trim"]`. Step: trim spaces and treat N/A and similar as blank. On to start with.
+- `step-owner-name` (checkbox): `[data-step="owner-name"]`. Step: rewrite Owner Name for Mailing as First Last. On to start with.
+- `step-zip` (checkbox): `[data-step="zip"]`. Step: put back the leading zeros Excel drops from ZIP codes. On to start with.
+- `step-keep-columns` (checkbox): `[data-step="keep-columns"]`. Step: keep only the address, owner-occupied and owner mailing columns. On to start with.
+- `clean` (button): `[data-ref="run"]`. Runs the checked steps on the loaded export. Available when an export is loaded (disabled until then).
+- `preview` (output): `[data-ref="preview"]`. A table of the first 25 cleaned rows. Available when Clean has been pressed.
+- `download-xlsx` (button): `[data-ref="dl-xlsx"]`. Downloads the cleaned list as <export name>-cleaned.xlsx. ZIP codes are text, so Excel keeps their zeros. Available when Clean has been pressed.
+- `download-csv` (button): `[data-ref="dl-csv"]`. Downloads the cleaned list as <export name>-cleaned.csv. Available when Clean has been pressed.
+- `status` (output): `[data-ref="status"]`. What just happened: "Loaded 240 rows. ...", then "240 rows in -> 240 rows out, 10 columns. ..." with one line per step, or the error.
+
+To get: The cleaned mailing list as an Excel file
+
+1. Set `export` to <path of the PropertyShark export>.
+2. Wait until `status` contains "Loaded".
+3. Click `clean`.
+4. Wait until `status` contains "rows out".
+5. Click `download-xlsx`. The browser downloads <export name>-cleaned.xlsx.
+
+Notes:
+
+- Closing the tool forgets the loaded export, so download before closing.
+- Excel drops the leading zeros of ZIP codes again when it opens a CSV. Use the XLSX download if the file is going to Excel or into Mail Merge.
+
+### VCard Convert Tool (`vcard-converter`)
+
+Converts vCard contact files (.vcf, versions 2.1, 3.0 and 4.0) into one CSV with a row per contact, keeping every field. Load the files, press Convert, download.
+
+- Open: https://corcoransupport.github.io/Corcoran_Tools/#vcard-converter
+- Ready when this matches: `[data-addon="vcard-converter"][data-state="ready"]`
+
+Controls (selectors are inside `[data-addon="vcard-converter"]`):
+
+- `files` (file): `#vcard-file-input`. One or more .vcf files. Several files become one CSV.
+- `split-fields` (checkbox): `#vcard-flatten-chk`. Give the parts of names, addresses and organisations their own columns. On to start with.
+- `custom-fields` (checkbox): `#vcard-custom-chk`. Keep custom fields (those starting with X-). On to start with.
+- `photos` (checkbox): `#vcard-photo-chk`. Keep embedded photos as data in a column. Off to start with; it makes the file very large.
+- `contact-count` (output): `#vcard-contact-count`. How many contacts were found, for example "128 contacts". Available when files are loaded.
+- `preview` (output): `#vcard-preview-table`. A table of the first 20 contacts. Available when files are loaded.
+- `convert` (button): `#vcard-convert-btn`. Builds the CSV. The Download button then takes its place. Available when files are loaded (disabled until then).
+- `download` (button): `#vcard-download-btn`. Downloads the CSV: <file name>_converted.csv for one file, contacts_converted.csv for several. Available when Convert has been pressed.
+- `status` (output): `#vcard-status`. What just happened: "Parsed 128 contact(s) from 1 file(s). ...", then "CSV generated: ...", or the error.
+
+To get: The contacts as a CSV file
+
+1. Set `files` to <path of the .vcf file>.
+2. Wait until `status` contains "Parsed".
+3. Click `convert`.
+4. Wait until `status` contains "CSV generated".
+5. Click `download`. The browser downloads <file name>_converted.csv.
+
+Notes:
+
+- Closing the tool forgets the loaded files, so download before closing.

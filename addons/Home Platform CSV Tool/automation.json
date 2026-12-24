@@ -1,0 +1,46 @@
+{
+  "summary": "Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, press Process Contacts, then download.",
+  "controls": [
+    {
+      "id": "files",
+      "kind": "file",
+      "selector": "#file-upload",
+      "does": "Up to three contact files: .csv, .xlsx, .xls or .vcf. The page says which export format it detected for each."
+    },
+    {
+      "id": "process",
+      "kind": "button",
+      "text": "Process Contacts",
+      "does": "Standardises and de-duplicates the loaded contacts. A message such as \"Processed 2 contacts!\" appears when it has finished."
+    },
+    {
+      "id": "download",
+      "kind": "button",
+      "text": "Generate CSV Template",
+      "does": "Downloads the processed contacts as HOME_Import_Contacts.csv, the layout Home Platform imports.",
+      "when": "Process Contacts has finished"
+    }
+  ],
+  "recipes": [
+    {
+      "goal": "The contacts as a Home Platform import CSV",
+      "steps": [
+        {
+          "upload": "files",
+          "what": "path of the contacts file"
+        },
+        {
+          "click": "process"
+        },
+        {
+          "click": "download",
+          "downloads": "HOME_Import_Contacts.csv"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "This tool was built separately and has no fixed element names beyond the file input, so its buttons are found by their text.",
+    "Columns it cannot recognise may need mapping by hand on the screen before processing; read the page after loading a file."
+  ]
+}

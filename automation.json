@@ -1,0 +1,784 @@
+{
+  "title": "Corcoran Tools Dashboard",
+  "site": "https://corcoransupport.github.io/Corcoran_Tools/",
+  "guide": "https://corcoransupport.github.io/Corcoran_Tools/llms.txt",
+  "about": "Tools that run entirely in the visitor's browser. There is no server-side API and no login: to use a tool, drive the page with a browser. Files are read in the page and are not uploaded anywhere; results arrive as browser downloads.",
+  "open": "Load a tool's url and wait for its ready selector. Selectors are CSS; every tool's controls sit inside its container.",
+  "kinds": {
+    "file": "A file input, usually hidden. Set the files on it directly; do not click it (Playwright setInputFiles, Puppeteer uploadFile, CDP DOM.setFileInputFiles).",
+    "button": "Click it.",
+    "select": "A drop-down or list. Choose an option by its value, or by its visible label where the guide says so.",
+    "input": "A text or number box. Fill it, then fire its change event (or press Tab) so the page takes the value.",
+    "checkbox": "A checkbox or radio button. Check or uncheck it.",
+    "editor": "A text box made of lines (contenteditable). Click it, select all, type; Enter starts a new line.",
+    "output": "Text the page writes. Read it; never type into it."
+  },
+  "host": {
+    "clear": {
+      "selector": ".modal-clear",
+      "does": "Inside a tool's container: resets the tool to how it starts. Needs two clicks (the second confirms). Not every tool has it."
+    },
+    "close": {
+      "selector": ".close-modal",
+      "does": "Inside a tool's container: closes the tool and returns to the list of tools. Some tools forget their file when closed, so close only when the job is done."
+    },
+    "cards": {
+      "selector": "[data-open]",
+      "does": "On the front page: one button per tool; its data-open attribute is the tool's id."
+    }
+  },
+  "tools": [
+    {
+      "id": "home-platform-csv",
+      "name": "Home Platform CSV Tool",
+      "version": "1.0.1",
+      "description": "Process, realign, and convert CSV file to required data structure required to import into Home Platform CRM",
+      "url": "https://corcoransupport.github.io/Corcoran_Tools/#home-platform-csv",
+      "container": "[data-addon=\"home-platform-csv\"]",
+      "ready": "[data-addon=\"home-platform-csv\"][data-state=\"ready\"]",
+      "summary": "Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, press Process Contacts, then download.",
+      "controls": [
+        {
+          "id": "files",
+          "kind": "file",
+          "selector": "[data-addon=\"home-platform-csv\"] #file-upload",
+          "does": "Up to three contact files: .csv, .xlsx, .xls or .vcf. The page says which export format it detected for each."
+        },
+        {
+          "id": "process",
+          "kind": "button",
+          "text": "Process Contacts",
+          "does": "Standardises and de-duplicates the loaded contacts. A message such as \"Processed 2 contacts!\" appears when it has finished."
+        },
+        {
+          "id": "download",
+          "kind": "button",
+          "text": "Generate CSV Template",
+          "does": "Downloads the processed contacts as HOME_Import_Contacts.csv, the layout Home Platform imports.",
+          "when": "Process Contacts has finished"
+        }
+      ],
+      "recipes": [
+        {
+          "goal": "The contacts as a Home Platform import CSV",
+          "steps": [
+            {
+              "upload": "files",
+              "what": "path of the contacts file"
+            },
+            {
+              "click": "process"
+            },
+            {
+              "click": "download",
+              "downloads": "HOME_Import_Contacts.csv"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "This tool was built separately and has no fixed element names beyond the file input, so its buttons are found by their text.",
+        "Columns it cannot recognise may need mapping by hand on the screen before processing; read the page after loading a file."
+      ]
+    },
+    {
+      "id": "mail-merge",
+      "name": "Mail Merge",
+      "version": "2.7.1",
+      "description": "Word-style mail merge: turn an Excel or CSV contact list into labels (every vendor and product Word lists), envelopes of any size, or letters. Lay out the columns, format each line, preview, then print or save.",
+      "url": "https://corcoransupport.github.io/Corcoran_Tools/#mail-merge",
+      "container": "[data-addon=\"mail-merge\"]",
+      "ready": "[data-addon=\"mail-merge\"][data-state=\"ready\"]",
+      "summary": "Mail merge as in Microsoft Word: turns an Excel or CSV list into address labels, envelopes or letters, one per row, saved as a PDF or a Word document. Choose what to make, load the list, adjust the layout, save.",
+      "controls": [
+        {
+          "id": "kind-labels",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-kind=\"labels\"]",
+          "does": "Make labels. This is what a new browser starts with."
+        },
+        {
+          "id": "kind-envelopes",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-kind=\"envelopes\"]",
+          "does": "Make envelopes."
+        },
+        {
+          "id": "kind-letters",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-kind=\"letters\"]",
+          "does": "Make letters, one page per recipient."
+        },
+        {
+          "id": "list",
+          "kind": "file",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"input\"]",
+          "does": "The recipient list: .xlsx, .xls or .csv, with the column names in its first row. Loading it fills in a name and address layout from the column names when it recognises them."
+        },
+        {
+          "id": "list-info",
+          "kind": "output",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"fileinfo\"]",
+          "does": "The loaded file, for example \"contacts.xlsx · 12 rows, 9 columns\"."
+        },
+        {
+          "id": "sheet",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"sheet\"]",
+          "does": "Which sheet of the workbook to use. Its values are the sheet names.",
+          "when": "the file has more than one sheet"
+        },
+        {
+          "id": "field",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"fields\"] [data-field]",
+          "does": "One button per column of the list (its data-field attribute is the column name, so [data-field=\"City\"] is the City column). Clicking one inserts that field where the cursor is in the layout box last clicked.",
+          "when": "a list is loaded"
+        },
+        {
+          "id": "label-vendor",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"vendor\"]",
+          "does": "Labels: the vendor, as in Word's Label Options. Its values are the vendor names, for example \"Avery US Letter\" (the default). The full list arrives a moment after the tool opens."
+        },
+        {
+          "id": "label-search",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"product-search\"]",
+          "does": "Labels: narrows the product list of the chosen vendor, for example \"5163\"."
+        },
+        {
+          "id": "label-product",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"product\"]",
+          "does": "Labels: the product. Select it by its visible label, for example \"5160 Address Labels\" (the default); the option values are only positions in the list."
+        },
+        {
+          "id": "label-info",
+          "kind": "output",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"info\"]",
+          "does": "Labels: the product in use with its label size, page size and labels per sheet."
+        },
+        {
+          "id": "envelope-size",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"envelope\"]",
+          "does": "Envelopes: the size.",
+          "values": [
+            "10",
+            "6.75",
+            "monarch",
+            "9",
+            "11",
+            "12",
+            "14",
+            "dl",
+            "c3",
+            "c4",
+            "c5",
+            "c6",
+            "c65",
+            "b4",
+            "b5",
+            "b6",
+            "italian",
+            "a2",
+            "a6",
+            "a7",
+            "a9",
+            "6x9",
+            "9x12",
+            "10x13",
+            "custom"
+          ]
+        },
+        {
+          "id": "envelope-width",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"env-w\"]",
+          "does": "Envelopes: one side in inches.",
+          "when": "the envelope size is custom"
+        },
+        {
+          "id": "envelope-height",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"env-h\"]",
+          "does": "Envelopes: the other side in inches.",
+          "when": "the envelope size is custom"
+        },
+        {
+          "id": "paper",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"paper\"]",
+          "does": "Letters: the paper.",
+          "values": [
+            "letter",
+            "legal",
+            "executive",
+            "a4",
+            "a5"
+          ]
+        },
+        {
+          "id": "margins",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"margins\"]",
+          "does": "Letters: the margins.",
+          "values": [
+            "normal",
+            "narrow",
+            "moderate",
+            "wide"
+          ]
+        },
+        {
+          "id": "layout-labels",
+          "kind": "editor",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"ed-labels\"]",
+          "does": "Labels: what is printed on each label, one line per line. A field is written «Column Name» (the characters « and »), exactly as the column is named in the list. Each line is a direct child div of the box, so the first line is [data-ref=\"ed-labels\"] > div:nth-child(1); the other layout boxes are built the same way."
+        },
+        {
+          "id": "layout-envelope",
+          "kind": "editor",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"ed-envelopes\"]",
+          "does": "Envelopes: the delivery address, with fields written «Column Name»."
+        },
+        {
+          "id": "return-address",
+          "kind": "editor",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"ed-return\"]",
+          "does": "Envelopes: the return address printed top left on every envelope. Optional."
+        },
+        {
+          "id": "layout-letter",
+          "kind": "editor",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"ed-letters\"]",
+          "does": "Letters: the whole letter, with fields written «Column Name»."
+        },
+        {
+          "id": "unknown-fields",
+          "kind": "output",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"unknown\"]",
+          "does": "A warning naming any «field» in the layout that is not a column of the list. Empty when all is well."
+        },
+        {
+          "id": "font",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"font\"]",
+          "does": "Font of the line the cursor is on, or of every selected line, in the layout box last clicked. Arial, Times New Roman and Courier New always work in a PDF."
+        },
+        {
+          "id": "font-size",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"size\"]",
+          "does": "Font size in points of the same lines."
+        },
+        {
+          "id": "bold",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-toggle=\"bold\"]",
+          "does": "Bold on or off for the same lines. Italic and underline are [data-toggle=\"italic\"] and [data-toggle=\"underline\"]. A button that is on has the class active."
+        },
+        {
+          "id": "align-center",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-align=\"center\"]",
+          "does": "Centres the same lines. Left and right are [data-align=\"left\"] and [data-align=\"right\"]."
+        },
+        {
+          "id": "stamp",
+          "kind": "file",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"stamp-input\"]",
+          "does": "Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional."
+        },
+        {
+          "id": "stamp-width",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"stamp-w\"]",
+          "does": "Envelopes: width of the stamp picture in inches, 0.25 to 4.",
+          "when": "a stamp picture is loaded"
+        },
+        {
+          "id": "start-at",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"startAt\"]",
+          "does": "The row of the list to start from. Rows before it are left out, and the row named here prints in the first position (the first label on the sheet, the first envelope, the first letter). Starts at 1."
+        },
+        {
+          "id": "text-position",
+          "kind": "select",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"valign\"]",
+          "does": "Labels: where the text sits in the height of each label.",
+          "values": [
+            "top",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "id": "delivery-x",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"x\"]",
+          "does": "Envelopes: inches from the left edge to the delivery address, 0.25 or more."
+        },
+        {
+          "id": "delivery-y",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"y\"]",
+          "does": "Envelopes: inches from the top edge to the delivery address, 0.25 or more."
+        },
+        {
+          "id": "shrink",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"shrink\"]",
+          "does": "Makes text smaller when it is too long for its label or envelope. On to start with."
+        },
+        {
+          "id": "save-pdf",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"pdf\"]",
+          "does": "Saves the merge as a PDF, ready to print: <list name>-labels.pdf, -envelopes.pdf or -letters.pdf.",
+          "when": "there is something to merge (disabled until then)"
+        },
+        {
+          "id": "save-word",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"docx\"]",
+          "does": "Saves the merge as a Word document that can be edited: <list name>-<kind>.docx.",
+          "when": "there is something to merge"
+        },
+        {
+          "id": "save-google",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"gdoc\"]",
+          "does": "Saves a Word document laid out to survive being uploaded to Google Drive and opened with Google Docs: <list name>-<kind>-google-docs.docx.",
+          "when": "there is something to merge"
+        },
+        {
+          "id": "status",
+          "kind": "output",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"status\"]",
+          "does": "What just happened, in a sentence: \"List loaded ...\", \"Saved contacts-labels.pdf · 12 recipients on 1 sheet.\", or what went wrong."
+        },
+        {
+          "id": "stats",
+          "kind": "output",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"stats\"]",
+          "does": "The size of the merge, for example \"12 recipients · 1 sheet\", and a warning when text is too long to fit."
+        },
+        {
+          "id": "preview",
+          "kind": "output",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"stage\"]",
+          "does": "The page being previewed. Each label or address is a .mmp-block element, each printed line a .mmp-line, so the merged text can be read from here to check it before saving."
+        },
+        {
+          "id": "go-to-page",
+          "kind": "input",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"goto\"]",
+          "does": "The number of the sheet, envelope or page shown in the preview.",
+          "when": "there is something to merge"
+        },
+        {
+          "id": "view-list",
+          "kind": "button",
+          "selector": "[data-addon=\"mail-merge\"] [data-ref=\"view-list\"]",
+          "does": "Opens the list as a table to look over or correct. In the table, [data-l=\"find\"] searches, each cell is td[data-r=\"<row from 0>\"][data-c=\"<column from 0>\"] and can be typed into, and [data-l=\"done\"] closes it.",
+          "when": "a list is loaded"
+        }
+      ],
+      "recipes": [
+        {
+          "goal": "Avery 5160 address labels as a PDF",
+          "steps": [
+            {
+              "click": "kind-labels"
+            },
+            {
+              "upload": "list",
+              "what": "path of the Excel or CSV list"
+            },
+            {
+              "wait": "status",
+              "until": "List loaded"
+            },
+            {
+              "read": "stats",
+              "what": "how many recipients and sheets"
+            },
+            {
+              "click": "save-pdf",
+              "downloads": "<list name>-labels.pdf"
+            }
+          ]
+        },
+        {
+          "goal": "Size 10 envelopes with a return address, as a Word document",
+          "steps": [
+            {
+              "click": "kind-envelopes"
+            },
+            {
+              "select": "envelope-size",
+              "value": "10"
+            },
+            {
+              "upload": "list",
+              "what": "path of the Excel or CSV list"
+            },
+            {
+              "wait": "status",
+              "until": "List loaded"
+            },
+            {
+              "type": "return-address",
+              "what": "the lines of the return address"
+            },
+            {
+              "click": "save-word",
+              "downloads": "<list name>-envelopes.docx"
+            }
+          ]
+        },
+        {
+          "goal": "A letter to every person on the list, as a PDF",
+          "steps": [
+            {
+              "click": "kind-letters"
+            },
+            {
+              "upload": "list",
+              "what": "path of the Excel or CSV list"
+            },
+            {
+              "wait": "status",
+              "until": "List loaded"
+            },
+            {
+              "type": "layout-letter",
+              "what": "the lines of the letter, with «Column Name» where a value from the list goes"
+            },
+            {
+              "click": "save-pdf",
+              "downloads": "<list name>-letters.pdf"
+            }
+          ]
+        },
+        {
+          "goal": "Labels on another product, with a layout of your own",
+          "steps": [
+            {
+              "click": "kind-labels"
+            },
+            {
+              "select": "label-vendor",
+              "what": "the vendor name, for example Avery US Letter",
+              "note": "the vendor list fills in shortly after the tool opens"
+            },
+            {
+              "fill": "label-search",
+              "what": "the product number, for example 5163"
+            },
+            {
+              "select": "label-product",
+              "label": "5163 Shipping Labels",
+              "note": "use the visible label of the product you want"
+            },
+            {
+              "upload": "list",
+              "what": "path of the Excel or CSV list"
+            },
+            {
+              "wait": "status",
+              "until": "List loaded"
+            },
+            {
+              "type": "layout-labels",
+              "what": "the lines of the label, with «Column Name» where a value from the list goes"
+            },
+            {
+              "click": "save-pdf",
+              "downloads": "<list name>-labels.pdf"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "Do not use the Print button ([data-ref=\"print\"]): it opens the browser's print dialog, which stops automation. Save a PDF and print that.",
+        "To format one line (bold, a font, a size, centred), click that line's own div in the layout box first, not the box as a whole, then use the formatting control. To check, read the preview: the matching .mmp-line carries the formatting as inline style, for example font-weight:700.",
+        "The preview and stats follow an edit about a tenth of a second later, so wait that long before reading them. The save buttons always save what is in the boxes at the moment they are clicked.",
+        "The list has to arrive as a file. There is no box to paste rows into.",
+        "Blank rows of the list are skipped. ZIP codes that lost their leading zeros in Excel are shown and printed with them (8108 becomes 08108).",
+        "A line of the layout whose fields are all empty for a recipient is left out for that recipient.",
+        "What to make, the label product, the envelope size and the paper are remembered in the browser between visits.",
+        "The save buttons stay disabled until a list is loaded and the layout holds at least one field or some text."
+      ]
+    },
+    {
+      "id": "photo-resizer",
+      "name": "Photo Resizer",
+      "version": "1.2.1",
+      "description": "Resize photos to supported resolution and file size (under 20MB) needed for Listing Data Entry. Automatically transcodes incorrect media file types to .jpg formats. Supported file types: .jpg, .jpeg, .png, .webp, .heic",
+      "url": "https://corcoransupport.github.io/Corcoran_Tools/#photo-resizer",
+      "container": "[data-addon=\"photo-resizer\"]",
+      "ready": "[data-addon=\"photo-resizer\"][data-state=\"ready\"]",
+      "summary": "Makes photos fit Listing Data Entry: at least 1500 pixels on the shorter side, under 20 MB, JPEG or PNG. WebP and HEIC photos become JPEG. It starts as soon as photos are given and downloads the result by itself.",
+      "controls": [
+        {
+          "id": "prefix",
+          "kind": "input",
+          "selector": "[data-addon=\"photo-resizer\"] #folder-path",
+          "does": "The name put in front of a single downloaded photo, and the name of the .zip and the folder inside it for several. Letters, digits, _ and - only. Starts as Photos_Resized and is remembered in the browser."
+        },
+        {
+          "id": "photos",
+          "kind": "file",
+          "selector": "[data-addon=\"photo-resizer\"] #file-input",
+          "does": "The photos: .jpg, .jpeg, .png, .webp or .heic. Setting them starts the work at once. One photo downloads as <prefix>_<photo name>; several download together as <prefix>.zip."
+        },
+        {
+          "id": "status",
+          "kind": "output",
+          "selector": "[data-addon=\"photo-resizer\"] #status",
+          "does": "Progress while working, then \"Done! ...\" naming the downloaded file, or the error."
+        }
+      ],
+      "recipes": [
+        {
+          "goal": "The resized photos",
+          "steps": [
+            {
+              "fill": "prefix",
+              "value": "Photos_Resized",
+              "note": "optional: only to change the name"
+            },
+            {
+              "upload": "photos",
+              "what": "paths of the photos",
+              "downloads": "<prefix>_<photo name> for one photo, <prefix>.zip for several"
+            },
+            {
+              "wait": "status",
+              "until": "Done!"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "There is no button to press: the download follows the upload, after a few seconds for each large photo.",
+        "A photo that is already large enough and under 20 MB comes back unchanged apart from its name."
+      ]
+    },
+    {
+      "id": "propertyshark-cleanup",
+      "name": "PropertyShark Cleanup",
+      "version": "2.2.1",
+      "description": "Clean a PropertyShark .xlsx/.csv export: keep only the property and owner mailing columns and rewrite Owner Name for Mailing as First Last.",
+      "url": "https://corcoransupport.github.io/Corcoran_Tools/#propertyshark-cleanup",
+      "container": "[data-addon=\"propertyshark-cleanup\"]",
+      "ready": "[data-addon=\"propertyshark-cleanup\"][data-state=\"ready\"]",
+      "summary": "Cleans a PropertyShark property export into a mailing list: keeps the address and owner mailing columns, rewrites owner names as First Last, and restores leading zeros in ZIP codes. Load the export, press Clean, download.",
+      "controls": [
+        {
+          "id": "export",
+          "kind": "file",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-ref=\"input\"]",
+          "does": "The PropertyShark export: .xlsx, .xls or .csv. Its first sheet is used."
+        },
+        {
+          "id": "file-info",
+          "kind": "output",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-ref=\"fileinfo\"]",
+          "does": "The loaded file and its row count, for example \"export.xlsx (240 rows)\"."
+        },
+        {
+          "id": "step-trim",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-step=\"trim\"]",
+          "does": "Step: trim spaces and treat N/A and similar as blank. On to start with."
+        },
+        {
+          "id": "step-owner-name",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-step=\"owner-name\"]",
+          "does": "Step: rewrite Owner Name for Mailing as First Last. On to start with."
+        },
+        {
+          "id": "step-zip",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-step=\"zip\"]",
+          "does": "Step: put back the leading zeros Excel drops from ZIP codes. On to start with."
+        },
+        {
+          "id": "step-keep-columns",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-step=\"keep-columns\"]",
+          "does": "Step: keep only the address, owner-occupied and owner mailing columns. On to start with."
+        },
+        {
+          "id": "clean",
+          "kind": "button",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-ref=\"run\"]",
+          "does": "Runs the checked steps on the loaded export.",
+          "when": "an export is loaded (disabled until then)"
+        },
+        {
+          "id": "preview",
+          "kind": "output",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-ref=\"preview\"]",
+          "does": "A table of the first 25 cleaned rows.",
+          "when": "Clean has been pressed"
+        },
+        {
+          "id": "download-xlsx",
+          "kind": "button",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-ref=\"dl-xlsx\"]",
+          "does": "Downloads the cleaned list as <export name>-cleaned.xlsx. ZIP codes are text, so Excel keeps their zeros.",
+          "when": "Clean has been pressed"
+        },
+        {
+          "id": "download-csv",
+          "kind": "button",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-ref=\"dl-csv\"]",
+          "does": "Downloads the cleaned list as <export name>-cleaned.csv.",
+          "when": "Clean has been pressed"
+        },
+        {
+          "id": "status",
+          "kind": "output",
+          "selector": "[data-addon=\"propertyshark-cleanup\"] [data-ref=\"status\"]",
+          "does": "What just happened: \"Loaded 240 rows. ...\", then \"240 rows in -> 240 rows out, 10 columns. ...\" with one line per step, or the error."
+        }
+      ],
+      "recipes": [
+        {
+          "goal": "The cleaned mailing list as an Excel file",
+          "steps": [
+            {
+              "upload": "export",
+              "what": "path of the PropertyShark export"
+            },
+            {
+              "wait": "status",
+              "until": "Loaded"
+            },
+            {
+              "click": "clean"
+            },
+            {
+              "wait": "status",
+              "until": "rows out"
+            },
+            {
+              "click": "download-xlsx",
+              "downloads": "<export name>-cleaned.xlsx"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "Closing the tool forgets the loaded export, so download before closing.",
+        "Excel drops the leading zeros of ZIP codes again when it opens a CSV. Use the XLSX download if the file is going to Excel or into Mail Merge."
+      ]
+    },
+    {
+      "id": "vcard-converter",
+      "name": "VCard Convert Tool",
+      "version": "2.1.1",
+      "description": "Convert vCard (.vcf) files (2.1, 3.0, 4.0) in your browser to CSV, keeping every contact field.",
+      "url": "https://corcoransupport.github.io/Corcoran_Tools/#vcard-converter",
+      "container": "[data-addon=\"vcard-converter\"]",
+      "ready": "[data-addon=\"vcard-converter\"][data-state=\"ready\"]",
+      "summary": "Converts vCard contact files (.vcf, versions 2.1, 3.0 and 4.0) into one CSV with a row per contact, keeping every field. Load the files, press Convert, download.",
+      "controls": [
+        {
+          "id": "files",
+          "kind": "file",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-file-input",
+          "does": "One or more .vcf files. Several files become one CSV."
+        },
+        {
+          "id": "split-fields",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-flatten-chk",
+          "does": "Give the parts of names, addresses and organisations their own columns. On to start with."
+        },
+        {
+          "id": "custom-fields",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-custom-chk",
+          "does": "Keep custom fields (those starting with X-). On to start with."
+        },
+        {
+          "id": "photos",
+          "kind": "checkbox",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-photo-chk",
+          "does": "Keep embedded photos as data in a column. Off to start with; it makes the file very large."
+        },
+        {
+          "id": "contact-count",
+          "kind": "output",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-contact-count",
+          "does": "How many contacts were found, for example \"128 contacts\".",
+          "when": "files are loaded"
+        },
+        {
+          "id": "preview",
+          "kind": "output",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-preview-table",
+          "does": "A table of the first 20 contacts.",
+          "when": "files are loaded"
+        },
+        {
+          "id": "convert",
+          "kind": "button",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-convert-btn",
+          "does": "Builds the CSV. The Download button then takes its place.",
+          "when": "files are loaded (disabled until then)"
+        },
+        {
+          "id": "download",
+          "kind": "button",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-download-btn",
+          "does": "Downloads the CSV: <file name>_converted.csv for one file, contacts_converted.csv for several.",
+          "when": "Convert has been pressed"
+        },
+        {
+          "id": "status",
+          "kind": "output",
+          "selector": "[data-addon=\"vcard-converter\"] #vcard-status",
+          "does": "What just happened: \"Parsed 128 contact(s) from 1 file(s). ...\", then \"CSV generated: ...\", or the error."
+        }
+      ],
+      "recipes": [
+        {
+          "goal": "The contacts as a CSV file",
+          "steps": [
+            {
+              "upload": "files",
+              "what": "path of the .vcf file"
+            },
+            {
+              "wait": "status",
+              "until": "Parsed"
+            },
+            {
+              "click": "convert"
+            },
+            {
+              "wait": "status",
+              "until": "CSV generated"
+            },
+            {
+              "click": "download",
+              "downloads": "<file name>_converted.csv"
+            }
+          ]
+        }
+      ],
+      "notes": [
+        "Closing the tool forgets the loaded files, so download before closing."
+      ]
+    }
+  ]
+}

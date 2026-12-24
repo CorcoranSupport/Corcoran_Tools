@@ -1,7 +1,7 @@
 {
   "id": "propertyshark-cleanup",
   "name": "PropertyShark Cleanup",
-  "version": "2.0.0",
+  "version": "2.2.1",
   "description": "Clean a PropertyShark .xlsx/.csv export: keep only the property and owner mailing columns and rewrite Owner Name for Mailing as First Last.",
   "keywords": [
     "propertyshark",
@@ -15,6 +15,8 @@
   "color": "orange",
   "size": "large",
   "entry": "index.js",
+  "automation": "automation.json",
+  "mcp": "mcp.js",
   "clear": true,
   "styles": [
     "styles.css"
