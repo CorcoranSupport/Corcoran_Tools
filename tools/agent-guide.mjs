@@ -128,6 +128,7 @@ export function buildGuide(addonsDir, { siteUrl = "", title = "Tools Dashboard" 
     host: {
       clear: { selector: ".modal-clear", does: "Inside a tool's container: resets the tool to how it starts. Needs two clicks (the second confirms). Not every tool has it." },
       close: { selector: ".close-modal", does: "Inside a tool's container: closes the tool and returns to the list of tools. Some tools forget their file when closed, so close only when the job is done." },
+      saved: { selector: "a[data-saved]", does: "Inside a tool's container: one hidden link for each file the tool has saved, newest last, kept until the tool is closed or cleared (the last 10, up to 100 MB). Its download attribute is the file name, data-size the size in bytes, data-saved a number that goes up by one with every file, and href a blob: address that can be fetched from inside the page. For browsers that cannot keep downloads." },
       cards: { selector: "[data-open]", does: "On the front page: one button per tool; its data-open attribute is the tool's id." },
     },
     tools,
@@ -192,6 +193,9 @@ export function toPlaywright(tool, recipe) {
 // ---- as text ----------------------------------------------------------------------------------------
 const code = (s) => "`" + String(s) + "`";
 
+// Run in the page: the newest file a tool saved, as { name, base64 }. For browsers that cannot keep downloads.
+export const SAVED_SNIPPET = `(async () => { const a = [...document.querySelectorAll('[data-addon="<id>"] a[data-saved]')].at(-1); const bytes = new Uint8Array(await (await fetch(a.href)).arrayBuffer()); let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return { name: a.download, base64: btoa(s) }; })()`;
+
 function stepText(tool, step) {
   const action = Object.keys(step).find((k) => ACTIONS[k]), id = code(step[action]);
   const value = step.value !== undefined ? code(Array.isArray(step.value) ? step.value.join(" / ") : step.value) : `<${step.what}>`;
@@ -242,8 +246,15 @@ export function guideText(index) {
     ``,
     `- Site: ${index.site}`,
     `- Each tool has its own address, the site address followed by # and the tool's id. Loading it opens the tool. On the front page, ${code(index.host.cards.selector)} matches one button per tool.`,
-    `- A tool is ready when its ready selector matches. Everything belonging to a tool is inside its container, ${code('[data-addon="<id>"]')}; the selectors below are CSS and are given relative to it.`,
-    `- Files go in through file inputs and come out as browser downloads, so the browser must be able to set files on an input and to keep downloads. Nothing is sent to a server.`,
+    `- A tool is ready when its ready selector matches. Everything belonging to a tool is inside its container, ${code('[data-addon="<id>"]')}, unless the tool's notes name an exception; the selectors below are CSS and are given relative to it.`,
+    `- Files go in through file inputs and come out as browser downloads, so the browser must be able to set files on an input. Nothing is sent to a server.`,
+    `- If your browser cannot keep a download, or the download never arrives, take the file from the page. Every file a tool saves also stays in its window as a hidden link, ${code('[data-addon="<id>"] ' + index.host.saved.selector)}, newest last. The file name is in its download attribute, its size in bytes in data-size, and its href is a blob: address that can be fetched from inside the page. A new link appearing is also the surest sign that a save has finished. The last 10 files (up to 100 MB) are kept until the tool is closed or cleared. To get the newest one, run this in the page and decode the base64 it returns:`,
+    ``,
+    "  ```js",
+    `  ${SAVED_SNIPPET}`,
+    "  ```",
+    ``,
+    `- A tool can be taller than the window, and parts of it scroll on their own, so a control may be out of sight. Clicking by selector (Playwright, Puppeteer) scrolls to it. If you click by position on the screen, bring the control into view first: ${code('document.querySelector("<selector>").scrollIntoView({ block: "center" })')}.`,
     `- ${code(index.host.clear.selector)}: ${index.host.clear.does}`,
     `- ${code(index.host.close.selector)}: ${index.host.close.does}`,
     `- Some settings are remembered in the browser between visits. A new browser profile starts from the defaults.`,

@@ -1,24 +1,43 @@
 {
-  "summary": "Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, press Process Contacts, then download.",
+  "summary": "Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, check which layout the tool took each one for, press Process Contacts, then download.",
   "controls": [
     {
       "id": "files",
       "kind": "file",
       "selector": "#file-upload",
-      "does": "Up to three contact files: .csv, .xlsx, .xls or .vcf. The page says which export format it detected for each."
+      "does": "Up to three contact files: .csv, .xlsx, .xls or .vcf."
+    },
+    {
+      "id": "loaded",
+      "kind": "output",
+      "selector": "[data-slot=\"card\"]:has(#file-upload)",
+      "does": "The Source Data panel. Under each loaded file's name it shows the layout the tool took the file for and its row count, for example \"google.csv Google Contacts • 2 rows\", or \"Unknown\" when it recognised none."
+    },
+    {
+      "id": "map-fields",
+      "kind": "button",
+      "selector": "[data-slot=\"card\"]:has(#file-upload) button:has(svg[class*=\"settings-2\"])",
+      "does": "Opens the Map Fields window for a file, to say which of its columns goes into which Home Platform field. There is one per loaded file, in the order the files are listed. How to work the window is in the notes.",
+      "when": "a file is loaded"
     },
     {
       "id": "process",
       "kind": "button",
       "text": "Process Contacts",
-      "does": "Standardises and de-duplicates the loaded contacts. A message such as \"Processed 2 contacts!\" appears when it has finished."
+      "does": "Standardises and de-duplicates the loaded contacts. For a file shown as Unknown that has no columns mapped yet, it opens the Map Fields window instead."
+    },
+    {
+      "id": "results",
+      "kind": "output",
+      "selector": "[data-slot=\"card\"]:has(#file-upload) ~ [data-slot=\"card\"]",
+      "does": "The Transformation Results panel. When processing has finished it shows how many contacts came out, for example \"2 Contacts Sanitized 2 source rows • 1 file\". It goes back to \"Awaiting input data\" when no contact came out."
     },
     {
       "id": "download",
       "kind": "button",
       "text": "Generate CSV Template",
       "does": "Downloads the processed contacts as HOME_Import_Contacts.csv, the layout Home Platform imports.",
-      "when": "Process Contacts has finished"
+      "when": "processing has finished and at least one contact came out"
     }
   ],
   "recipes": [
@@ -30,7 +49,24 @@
           "what": "path of the contacts file"
         },
         {
+          "wait": "loaded",
+          "until": "row"
+        },
+        {
+          "read": "loaded",
+          "what": "the layout the tool took the file for"
+        },
+        {
           "click": "process"
+        },
+        {
+          "wait": "results",
+          "until": "source row",
+          "note": "about a minute for 20,000 rows"
+        },
+        {
+          "read": "results",
+          "what": "how many contacts came out"
         },
         {
           "click": "download",
@@ -40,7 +76,14 @@
     }
   ],
   "notes": [
-    "This tool was built separately and has no fixed element names beyond the file input, so its buttons are found by their text.",
-    "Columns it cannot recognise may need mapping by hand on the screen before processing; read the page after loading a file."
+    "Always open the downloaded file and check that its rows hold the e-mail, phone and address values. The tool reports success and a contact count even when it has dropped most of the data.",
+    "It is built for exports in the layouts it knows; the page lists them under Recognized Export Templates. A real Google Contacts export and a vCard (.vcf) came through complete.",
+    "A plain list with ordinary column names is not one of those layouts, and the tool may take it for one anyway. A list with the columns First Name, Last Name, Email, Phone, Address, City, State, Zip was taken for Google Contacts and only the names came out. Another was taken for New Panda and nothing came out: the results stayed at \"Awaiting input data\" and there was no download button.",
+    "To convert a plain list, name its columns as the Home Platform template does before loading it: First Name, Last Name, Personal Email (or Work Email), Phone Mobile, Company, Home Address Line 1, Home City, Home State, Home Zip. A file with the name, an e-mail and the four home address columns is taken for HOME Import Template and every column is carried across.",
+    "The Map Fields window is the one thing that is not inside the tool's container: it is the [role=\"dialog\"] element, placed at the end of the page's body. Each row of its table is a Home Platform field with a drop-down of the file's columns. Click the row's [role=\"combobox\"], then the visible [role=\"option\"] with the column's name. A closed list stays in the page, hidden: wait until no [role=\"listbox\"] is visible before opening the next drop-down, because a click made while a list is still closing is lost. The button \"Save & Close\" closes the window.",
+    "Map Fields choices are used for a file shown as Unknown or as HOME Import Template. For a file taken for Google Contacts or New Panda they made no difference to the result.",
+    "More than 20,000 contacts are downloaded as several files, HOME_Import_Contacts_part1.csv, HOME_Import_Contacts_part2.csv and so on, all from the one click.",
+    "Short messages such as \"Detected Google Contacts for google.csv\" and \"Processed 2 contacts!\" show for a few seconds and disappear; rely on the loaded and results panels instead. The page also plays a demo (#interactive-demo-card) that names files and layouts of its own; it says nothing about your file.",
+    "This tool was built separately and has few fixed element names, so its buttons are found by their text."
   ]
 }

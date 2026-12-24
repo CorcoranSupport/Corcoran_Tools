@@ -8,8 +8,15 @@ This file is for AI agents and scripts that operate the site through a browser t
 
 - Site: https://corcoransupport.github.io/Corcoran_Tools/
 - Each tool has its own address, the site address followed by # and the tool's id. Loading it opens the tool. On the front page, `[data-open]` matches one button per tool.
-- A tool is ready when its ready selector matches. Everything belonging to a tool is inside its container, `[data-addon="<id>"]`; the selectors below are CSS and are given relative to it.
-- Files go in through file inputs and come out as browser downloads, so the browser must be able to set files on an input and to keep downloads. Nothing is sent to a server.
+- A tool is ready when its ready selector matches. Everything belonging to a tool is inside its container, `[data-addon="<id>"]`, unless the tool's notes name an exception; the selectors below are CSS and are given relative to it.
+- Files go in through file inputs and come out as browser downloads, so the browser must be able to set files on an input. Nothing is sent to a server.
+- If your browser cannot keep a download, or the download never arrives, take the file from the page. Every file a tool saves also stays in its window as a hidden link, `[data-addon="<id>"] a[data-saved]`, newest last. The file name is in its download attribute, its size in bytes in data-size, and its href is a blob: address that can be fetched from inside the page. A new link appearing is also the surest sign that a save has finished. The last 10 files (up to 100 MB) are kept until the tool is closed or cleared. To get the newest one, run this in the page and decode the base64 it returns:
+
+  ```js
+  (async () => { const a = [...document.querySelectorAll('[data-addon="<id>"] a[data-saved]')].at(-1); const bytes = new Uint8Array(await (await fetch(a.href)).arrayBuffer()); let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return { name: a.download, base64: btoa(s) }; })()
+  ```
+
+- A tool can be taller than the window, and parts of it scroll on their own, so a control may be out of sight. Clicking by selector (Playwright, Puppeteer) scrolls to it. If you click by position on the screen, bring the control into view first: `document.querySelector("<selector>").scrollIntoView({ block: "center" })`.
 - `.modal-clear`: Inside a tool's container: resets the tool to how it starts. Needs two clicks (the second confirms). Not every tool has it.
 - `.close-modal`: Inside a tool's container: closes the tool and returns to the list of tools. Some tools forget their file when closed, so close only when the job is done.
 - Some settings are remembered in the browser between visits. A new browser profile starts from the defaults.
@@ -56,27 +63,41 @@ await browser.close();
 
 ### Home Platform CSV Tool (`home-platform-csv`)
 
-Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, press Process Contacts, then download.
+Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, check which layout the tool took each one for, press Process Contacts, then download.
 
 - Open: https://corcoransupport.github.io/Corcoran_Tools/#home-platform-csv
 - Ready when this matches: `[data-addon="home-platform-csv"][data-state="ready"]`
 
 Controls (selectors are inside `[data-addon="home-platform-csv"]`):
 
-- `files` (file): `#file-upload`. Up to three contact files: .csv, .xlsx, .xls or .vcf. The page says which export format it detected for each.
-- `process` (button): the button with the text "Process Contacts". Standardises and de-duplicates the loaded contacts. A message such as "Processed 2 contacts!" appears when it has finished.
-- `download` (button): the button with the text "Generate CSV Template". Downloads the processed contacts as HOME_Import_Contacts.csv, the layout Home Platform imports. Available when Process Contacts has finished.
+- `files` (file): `#file-upload`. Up to three contact files: .csv, .xlsx, .xls or .vcf.
+- `loaded` (output): `[data-slot="card"]:has(#file-upload)`. The Source Data panel. Under each loaded file's name it shows the layout the tool took the file for and its row count, for example "google.csv Google Contacts • 2 rows", or "Unknown" when it recognised none.
+- `map-fields` (button): `[data-slot="card"]:has(#file-upload) button:has(svg[class*="settings-2"])`. Opens the Map Fields window for a file, to say which of its columns goes into which Home Platform field. There is one per loaded file, in the order the files are listed. How to work the window is in the notes. Available when a file is loaded.
+- `process` (button): the button with the text "Process Contacts". Standardises and de-duplicates the loaded contacts. For a file shown as Unknown that has no columns mapped yet, it opens the Map Fields window instead.
+- `results` (output): `[data-slot="card"]:has(#file-upload) ~ [data-slot="card"]`. The Transformation Results panel. When processing has finished it shows how many contacts came out, for example "2 Contacts Sanitized 2 source rows • 1 file". It goes back to "Awaiting input data" when no contact came out.
+- `download` (button): the button with the text "Generate CSV Template". Downloads the processed contacts as HOME_Import_Contacts.csv, the layout Home Platform imports. Available when processing has finished and at least one contact came out.
 
 To get: The contacts as a Home Platform import CSV
 
 1. Set `files` to <path of the contacts file>.
-2. Click `process`.
-3. Click `download`. The browser downloads HOME_Import_Contacts.csv.
+2. Wait until `loaded` contains "row".
+3. Read `loaded` for the layout the tool took the file for.
+4. Click `process`.
+5. Wait until `results` contains "source row". (about a minute for 20,000 rows)
+6. Read `results` for how many contacts came out.
+7. Click `download`. The browser downloads HOME_Import_Contacts.csv.
 
 Notes:
 
-- This tool was built separately and has no fixed element names beyond the file input, so its buttons are found by their text.
-- Columns it cannot recognise may need mapping by hand on the screen before processing; read the page after loading a file.
+- Always open the downloaded file and check that its rows hold the e-mail, phone and address values. The tool reports success and a contact count even when it has dropped most of the data.
+- It is built for exports in the layouts it knows; the page lists them under Recognized Export Templates. A real Google Contacts export and a vCard (.vcf) came through complete.
+- A plain list with ordinary column names is not one of those layouts, and the tool may take it for one anyway. A list with the columns First Name, Last Name, Email, Phone, Address, City, State, Zip was taken for Google Contacts and only the names came out. Another was taken for New Panda and nothing came out: the results stayed at "Awaiting input data" and there was no download button.
+- To convert a plain list, name its columns as the Home Platform template does before loading it: First Name, Last Name, Personal Email (or Work Email), Phone Mobile, Company, Home Address Line 1, Home City, Home State, Home Zip. A file with the name, an e-mail and the four home address columns is taken for HOME Import Template and every column is carried across.
+- The Map Fields window is the one thing that is not inside the tool's container: it is the [role="dialog"] element, placed at the end of the page's body. Each row of its table is a Home Platform field with a drop-down of the file's columns. Click the row's [role="combobox"], then the visible [role="option"] with the column's name. A closed list stays in the page, hidden: wait until no [role="listbox"] is visible before opening the next drop-down, because a click made while a list is still closing is lost. The button "Save & Close" closes the window.
+- Map Fields choices are used for a file shown as Unknown or as HOME Import Template. For a file taken for Google Contacts or New Panda they made no difference to the result.
+- More than 20,000 contacts are downloaded as several files, HOME_Import_Contacts_part1.csv, HOME_Import_Contacts_part2.csv and so on, all from the one click.
+- Short messages such as "Detected Google Contacts for google.csv" and "Processed 2 contacts!" show for a few seconds and disappear; rely on the loaded and results panels instead. The page also plays a demo (#interactive-demo-card) that names files and layouts of its own; it says nothing about your file.
+- This tool was built separately and has few fixed element names, so its buttons are found by their text.
 
 ### Mail Merge (`mail-merge`)
 
@@ -112,7 +133,7 @@ Controls (selectors are inside `[data-addon="mail-merge"]`):
 - `font-size` (select): `[data-ref="size"]`. Font size in points of the same lines.
 - `bold` (button): `[data-toggle="bold"]`. Bold on or off for the same lines. Italic and underline are [data-toggle="italic"] and [data-toggle="underline"]. A button that is on has the class active.
 - `align-center` (button): `[data-align="center"]`. Centres the same lines. Left and right are [data-align="left"] and [data-align="right"].
-- `stamp` (file): `[data-ref="stamp-input"]`. Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional.
+- `stamp` (file): `[data-ref="stamp-input"]`. Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional. When it has been read, status says "Stamp image added to every envelope" and stamp-width shows the width it starts with.
 - `stamp-width` (input): `[data-ref="stamp-w"]`. Envelopes: width of the stamp picture in inches, 0.25 to 4. Available when a stamp picture is loaded.
 - `start-at` (input): `[data-ref="startAt"]`. The row of the list to start from. Rows before it are left out, and the row named here prints in the first position (the first label on the sheet, the first envelope, the first letter). Starts at 1.
 - `text-position` (select): `[data-ref="valign"]`. Labels: where the text sits in the height of each label. Values: `top`, `center`, `bottom`.
@@ -169,6 +190,8 @@ Notes:
 - Do not use the Print button ([data-ref="print"]): it opens the browser's print dialog, which stops automation. Save a PDF and print that.
 - To format one line (bold, a font, a size, centred), click that line's own div in the layout box first, not the box as a whole, then use the formatting control. To check, read the preview: the matching .mmp-line carries the formatting as inline style, for example font-weight:700.
 - The preview and stats follow an edit about a tenth of a second later, so wait that long before reading them. The save buttons always save what is in the boxes at the moment they are clicked.
+- If your browser cannot type into a layout box, set the box's text from a script and send it an input event, so that the preview follows and the save buttons switch on: box.innerText = "line 1\nline 2"; box.dispatchEvent(new InputEvent("input", { bubbles: true })). Each line of the text becomes a line of the box.
+- The window scrolls in two ways. When it is 900 pixels wide or more, the settings are a column on the left that scrolls on its own (.mm-side) beside the preview. When it is narrower, settings and preview are one tall column and the whole tool scrolls. Either way most settings and the save buttons start below what is visible.
 - The list has to arrive as a file. There is no box to paste rows into.
 - Blank rows of the list are skipped. ZIP codes that lost their leading zeros in Excel are shown and printed with them (8108 becomes 08108).
 - A line of the layout whose fields are all empty for a recipient is left out for that recipient.

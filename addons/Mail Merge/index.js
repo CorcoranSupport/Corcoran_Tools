@@ -220,6 +220,7 @@ export function mount(root) {
     tables: new Map(), // sheet name -> { columns, records, original }: corrections survive a look at another sheet
     format: null, page: 0, result: { pages: [], stats: null }, active: null,
     stamp: null, // { data (PNG data URL), src (blob URL of the same picture), name, ratio (height / width), width (inches) }
+    reading: null, // the stamp picture while it is still being read; a save waits for it
     // Where the return address and the stamp were dragged to on the envelope; null = the usual place.
     // (The delivery address has its own two boxes in step 3.)
     place: {
@@ -541,6 +542,7 @@ export function mount(root) {
   function refresh() {
     clearTimeout(timer);
     timer = 0;
+    for (const editor of Object.values(editors)) editor.sync(); // text a script put in a box, without the events typing sends
     state.format = currentFormat();
     const chosen = settings();
     state.result = layout(state.format, state.records, chosen, measure);
@@ -839,7 +841,7 @@ export function mount(root) {
   $("stamp-drop").addEventListener("dragover", (e) => { e.preventDefault(); $("stamp-drop").classList.add("hover"); });
   $("stamp-drop").addEventListener("dragleave", () => $("stamp-drop").classList.remove("hover"));
   $("stamp-drop").addEventListener("drop", (e) => { e.preventDefault(); $("stamp-drop").classList.remove("hover"); if (e.dataTransfer.files[0]) loadStamp(e.dataTransfer.files[0]); });
-  $("stamp-input").addEventListener("change", (e) => { if (e.target.files[0]) loadStamp(e.target.files[0]); });
+  $("stamp-input").addEventListener("change", (e) => { if (e.target.files[0]) state.reading = loadStamp(e.target.files[0]).catch(() => {}); });
   $("stamp-w").addEventListener("change", (e) => {
     if (!state.stamp) return;
     const { src, ...stamp } = state.stamp;
@@ -882,10 +884,11 @@ export function mount(root) {
     }
   });
 
-  // Typing is merged a moment later (refreshSoon). A save pressed inside that moment must still save what was typed.
-  const settle = () => { if (timer) refresh(); };
+  // A save uses what is in the boxes at the moment it is pressed. Typing is merged a moment later (refreshSoon),
+  // a script may have put text in a box without the events typing sends, and a picture just chosen may still be loading.
+  const settle = async () => { await state.reading; refresh(); };
   const guard = (fn) => async () => {
-    try { settle(); if (state.result.pages.length) await fn(); } catch (e) { console.error(e); setStatus("That did not work: " + e.message, BAD); }
+    try { await settle(); if (state.result.pages.length) await fn(); } catch (e) { console.error(e); setStatus("That did not work: " + e.message, BAD); }
   };
   $("print").addEventListener("click", guard(print));
   $("pdf").addEventListener("click", guard(savePdf));

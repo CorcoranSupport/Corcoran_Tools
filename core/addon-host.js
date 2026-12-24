@@ -11,11 +11,13 @@
 //   onReset() runs first, for anything a fresh mount would bring back (saved settings, timers, listeners).
 //
 // For scripts and AI agents that drive the page (see llms.txt): index.html#<addon id> opens that tool, each
-// tool's window carries data-addon="<id>" and data-state="loading|ready|error", and each card's button data-open="<id>".
+// tool's window carries data-addon="<id>" and data-state="loading|ready|error", each card's button
+// data-open="<id>", and every file a tool saves stays in its window as <a data-saved download="name">.
 
 const REGISTRY_URL = "./addons/registry.json";
 const SIZE_CLASS = { small: "modal-container", large: "modal-container-large", xl: "modal-container-xl" };
 const COLORS = ["blue", "purple", "teal", "orange"];
+const SAVED_MAX = 10, SAVED_BYTES = 100 * 1024 * 1024; // how much of what a tool saved is kept in its window
 
 const grid = document.getElementById("main-tool-grid");
 const searchInput = document.getElementById("tool-search");
@@ -51,8 +53,47 @@ function closeModal(addon) {
   if (location.hash.slice(1) === addon.id) history.replaceState(null, "", location.pathname + location.search); // a reload should not reopen it
   setFullscreen(addon, false); // a hidden full-screen tool must not keep the dashboard from scrolling
   armClear(addon, false);
+  forgetSaved(addon);
   try { addon.instance?.onClose?.(); } catch (e) { console.error(`[${addon.id}] onClose failed`, e); }
 }
+
+// ---- what a tool has saved ---------------------------------------------------------------------------
+// A tool hands its result to the browser as a download. A browser driven by a script or an AI agent cannot
+// always keep a download, so the files a tool saved also stay in its window, as hidden links
+//   <a data-saved="3" download="list-labels.pdf" data-size="3984" href="blob:...">
+// that a script can read from inside the page (llms.txt says how). The tools do nothing for this: every
+// download is a link with a "download" name being clicked, and the clicks are noticed here.
+// The files go when the tool is closed or cleared, and the oldest go once there are too many or too much.
+const blobs = new Map(); // object URL -> its Blob, for as long as the tool keeps the URL
+const makeUrl = URL.createObjectURL.bind(URL), dropUrl = URL.revokeObjectURL.bind(URL);
+URL.createObjectURL = (thing) => { const url = makeUrl(thing); if (thing instanceof Blob) blobs.set(url, thing); return url; };
+URL.revokeObjectURL = (url) => { blobs.delete(url); dropUrl(url); };
+
+async function noteDownload(link) {
+  const addon = addons.find((a) => a.modal?.overlay.style.display === "flex");
+  if (!addon || !link.hasAttribute("download") || link.dataset.saved !== undefined) return;
+  // The tool lets go of its blob right after the click, so it is picked up now, before anything is awaited.
+  const blob = blobs.get(link.href) || (link.href.startsWith("data:") ? await fetch(link.href).then((r) => r.blob()).catch(() => null) : null);
+  if (!blob) return;
+  const { saved } = addon.modal, name = link.download || "download";
+  const kept = Object.assign(el("a", "", name), { href: makeUrl(blob), download: name });
+  Object.assign(kept.dataset, { saved: (addon.savedCount = (addon.savedCount || 0) + 1), size: blob.size, type: blob.type });
+  saved.appendChild(kept);
+  const bytes = () => [...saved.children].reduce((sum, a) => sum + Number(a.dataset.size), 0);
+  while (saved.children.length > 1 && (saved.children.length > SAVED_MAX || bytes() > SAVED_BYTES)) forgetLink(saved.firstChild);
+}
+const forgetLink = (kept) => { dropUrl(kept.href); kept.remove(); };
+const forgetSaved = (addon) => [...addon.modal.saved.children].forEach(forgetLink);
+
+// A download starts with link.click(), with a click event sent to a link that is not in the page (how the PDF
+// library does it), or with a person clicking a link that is.
+const clickLink = HTMLAnchorElement.prototype.click;
+HTMLAnchorElement.prototype.click = function () { noteDownload(this); return clickLink.call(this); };
+HTMLAnchorElement.prototype.dispatchEvent = function (event) {
+  if (event?.type === "click") noteDownload(this);
+  return EventTarget.prototype.dispatchEvent.call(this, event);
+};
+document.addEventListener("click", (e) => { const link = e.isTrusted && e.target.closest?.("a[download]"); if (link) noteDownload(link); }, true);
 
 // Full screen: the modal fills the whole browser window, and is how every tool opens.
 // The close button works the same in both sizes.
@@ -82,6 +123,7 @@ function armClear(addon, on) {
 
 async function resetAddon(addon) {
   await addon.mounting; // never reset a half-mounted tool
+  forgetSaved(addon);
   for (const hook of ["onClose", "onReset"]) {
     try { addon.instance?.[hook]?.(); } catch (e) { console.error(`[${addon.id}] ${hook} failed`, e); }
   }
@@ -96,13 +138,15 @@ function buildModal(addon) {
   const full = el("button", "modal-fullscreen");
   const close = el("button", "close-modal", "\u00d7");
   const body = el("div", "addon-body");
+  const saved = el("div", "saved-files"); // what the tool has saved, for scripts; see noteDownload
+  saved.hidden = true;
   overlay.dataset.addon = addon.id;
   full.type = close.type = "button";
   close.title = "Close";
-  box.append(...(clear ? [clear] : []), full, close, body);
+  box.append(...(clear ? [clear] : []), full, close, body, saved);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
-  addon.modal = { overlay, body, full, clear };
+  addon.modal = { overlay, body, full, clear, saved };
   setFullscreen(addon, false);
   if (clear) {
     clear.type = "button";

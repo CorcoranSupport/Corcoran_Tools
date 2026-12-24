@@ -1,0 +1,9 @@
+/* Home Platform CSV Tool inside the dashboard.
+   The tool's own bundle draws its pop-up windows (the Map Fields window and the drop-down lists in it) in a
+   layer it adds to <body>, at z-index 50. The dashboard shows every tool in a window at z-index 1000, so
+   those pop-ups opened underneath it, where nobody could see or click them.
+   This lifts that whole layer above the dashboard's window. */
+body > [data-base-ui-portal] {
+  position: relative;
+  z-index: 1100;
+}

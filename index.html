@@ -308,8 +308,10 @@
             box-sizing: border-box;
         }
 
-        /* Fixed-height (xl) modals: the addon body must fill the modal so tall tools scroll inside it. */
-        .modal-container-xl > .addon-body { height: 100%; }
+        /* Fixed-height (xl) modals: the addon body must fill the modal so tall tools scroll inside it.
+           A tool that is taller than the modal (a layout that stacks in a narrow window) scrolls here, so
+           nothing in it ends up below the window where it cannot be reached. */
+        .modal-container-xl > .addon-body { height: 100%; overflow-y: auto; }
 
         .iframe-wrapper {
             width: 100%;

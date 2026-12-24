@@ -92,6 +92,7 @@ export function createEditor(root, { base = {}, onChange = () => {}, onSelect = 
   // ---- keep the DOM to one plain block per line ----------------------------------------------
   function normalize() {
     let at = caretPosition(), changed = false, prev = baseStyle;
+    let afterText = false; // the node before was loose text, so a <br> after it only ends that line
     for (const node of [...root.childNodes]) {
       if (node.nodeType === 1 && node.tagName === "DIV") {
         if (!node.dataset.s) paint(node, prev);
@@ -103,18 +104,24 @@ export function createEditor(root, { base = {}, onChange = () => {}, onSelect = 
           changed = true;
         }
         prev = styleOf(node);
+        afterText = false;
         continue;
       }
-      // Text typed straight into an empty editor, or anything else that is not a line.
+      const isBreak = node.nodeType === 1 && node.tagName === "BR";
+      if (isBreak && afterText) { node.remove(); afterText = false; changed = true; continue; }
+      // Text typed straight into an empty editor, or put there by a script (el.innerText = "line 1\nline 2"
+      // leaves text and <br>s, el.textContent one text holding the line ends), or anything else that is not a line.
       const text = node.textContent;
       if (!text && node.nodeType === 3) { node.remove(); continue; }
-      const line = makeLine(text, prev);
-      root.replaceChild(line, node);
-      at = at || { line: lineEls().indexOf(line), offset: text.length };
+      const lines = text.split(/\r\n?|\n/).map((t) => makeLine(t, prev));
+      node.replaceWith(...lines);
+      at = at || { line: lineEls().indexOf(lines.at(-1)), offset: lines.at(-1).textContent.length };
+      afterText = !isBreak;
       changed = true;
     }
     if (!root.children.length) { root.appendChild(makeLine("", prev)); at = at || { line: 0, offset: 0 }; changed = true; }
     if (changed && at && document.activeElement === root) placeCaret(at.line, at.offset);
+    return changed;
   }
 
   // ---- reading and writing -------------------------------------------------------------------
@@ -187,6 +194,8 @@ export function createEditor(root, { base = {}, onChange = () => {}, onSelect = 
     insertText: (text) => insertLines([text]),
     isPristine: () => pristine,
     isEmpty: () => !getLines().some((l) => l.text.trim()),
+    // Text put in the box without the events typing sends (a script setting its text) is taken in here.
+    sync: () => { if (normalize()) { pristine = false; markEmpty(); } },
     destroy: () => document.removeEventListener("selectionchange", onSelectionChange),
   };
   setLines([]);

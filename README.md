@@ -28,11 +28,17 @@ There are two ways for an AI to use the tools.
 there is no API to call: an agent uses a tool by driving the page, the way Playwright or Puppeteer does.
 `llms.txt` tells it how: the address that opens each tool, the page element for every control, the steps
 for the common jobs, and what gets downloaded. `automation.json` is the same as data. The page links to
-both, and three hooks in the host make it dependable to drive:
+both, and these hooks in the host make it dependable to drive:
 
     index.html#mail-merge                              opens that tool
     [data-addon="mail-merge"][data-state="ready"]      the tool's window, once it has loaded
     [data-open="mail-merge"]                           its button on the front page
+    [data-addon="mail-merge"] a[data-saved]            every file the tool has saved (hidden links, newest last)
+
+The last one is for browsers that cannot keep a download, which is common in the browsers built into AI
+assistants: the host notices every download a tool starts and keeps the file in the tool's window, where a
+script can fetch it (`llms.txt` gives the snippet). Addons do nothing for it. The last 10 files (up to
+100 MB) are kept until the tool is closed or cleared.
 
 Each addon describes its own controls in a file named by "automation" in its addon.json:
 

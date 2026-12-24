@@ -22,6 +22,10 @@
       "selector": ".close-modal",
       "does": "Inside a tool's container: closes the tool and returns to the list of tools. Some tools forget their file when closed, so close only when the job is done."
     },
+    "saved": {
+      "selector": "a[data-saved]",
+      "does": "Inside a tool's container: one hidden link for each file the tool has saved, newest last, kept until the tool is closed or cleared (the last 10, up to 100 MB). Its download attribute is the file name, data-size the size in bytes, data-saved a number that goes up by one with every file, and href a blob: address that can be fetched from inside the page. For browsers that cannot keep downloads."
+    },
     "cards": {
       "selector": "[data-open]",
       "does": "On the front page: one button per tool; its data-open attribute is the tool's id."
@@ -31,31 +35,50 @@
     {
       "id": "home-platform-csv",
       "name": "Home Platform CSV Tool",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Process, realign, and convert CSV file to required data structure required to import into Home Platform CRM",
       "url": "https://corcoransupport.github.io/Corcoran_Tools/#home-platform-csv",
       "container": "[data-addon=\"home-platform-csv\"]",
       "ready": "[data-addon=\"home-platform-csv\"][data-state=\"ready\"]",
-      "summary": "Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, press Process Contacts, then download.",
+      "summary": "Contact Converter: turns contact exports (CSV, Excel or vCard, from Apple, Google and many CRMs) into the CSV layout that Home Platform imports. Load up to three files, check which layout the tool took each one for, press Process Contacts, then download.",
       "controls": [
         {
           "id": "files",
           "kind": "file",
           "selector": "[data-addon=\"home-platform-csv\"] #file-upload",
-          "does": "Up to three contact files: .csv, .xlsx, .xls or .vcf. The page says which export format it detected for each."
+          "does": "Up to three contact files: .csv, .xlsx, .xls or .vcf."
+        },
+        {
+          "id": "loaded",
+          "kind": "output",
+          "selector": "[data-addon=\"home-platform-csv\"] [data-slot=\"card\"]:has(#file-upload)",
+          "does": "The Source Data panel. Under each loaded file's name it shows the layout the tool took the file for and its row count, for example \"google.csv Google Contacts • 2 rows\", or \"Unknown\" when it recognised none."
+        },
+        {
+          "id": "map-fields",
+          "kind": "button",
+          "selector": "[data-addon=\"home-platform-csv\"] [data-slot=\"card\"]:has(#file-upload) button:has(svg[class*=\"settings-2\"])",
+          "does": "Opens the Map Fields window for a file, to say which of its columns goes into which Home Platform field. There is one per loaded file, in the order the files are listed. How to work the window is in the notes.",
+          "when": "a file is loaded"
         },
         {
           "id": "process",
           "kind": "button",
           "text": "Process Contacts",
-          "does": "Standardises and de-duplicates the loaded contacts. A message such as \"Processed 2 contacts!\" appears when it has finished."
+          "does": "Standardises and de-duplicates the loaded contacts. For a file shown as Unknown that has no columns mapped yet, it opens the Map Fields window instead."
+        },
+        {
+          "id": "results",
+          "kind": "output",
+          "selector": "[data-addon=\"home-platform-csv\"] [data-slot=\"card\"]:has(#file-upload) ~ [data-slot=\"card\"]",
+          "does": "The Transformation Results panel. When processing has finished it shows how many contacts came out, for example \"2 Contacts Sanitized 2 source rows • 1 file\". It goes back to \"Awaiting input data\" when no contact came out."
         },
         {
           "id": "download",
           "kind": "button",
           "text": "Generate CSV Template",
           "does": "Downloads the processed contacts as HOME_Import_Contacts.csv, the layout Home Platform imports.",
-          "when": "Process Contacts has finished"
+          "when": "processing has finished and at least one contact came out"
         }
       ],
       "recipes": [
@@ -67,7 +90,24 @@
               "what": "path of the contacts file"
             },
             {
+              "wait": "loaded",
+              "until": "row"
+            },
+            {
+              "read": "loaded",
+              "what": "the layout the tool took the file for"
+            },
+            {
               "click": "process"
+            },
+            {
+              "wait": "results",
+              "until": "source row",
+              "note": "about a minute for 20,000 rows"
+            },
+            {
+              "read": "results",
+              "what": "how many contacts came out"
             },
             {
               "click": "download",
@@ -77,14 +117,21 @@
         }
       ],
       "notes": [
-        "This tool was built separately and has no fixed element names beyond the file input, so its buttons are found by their text.",
-        "Columns it cannot recognise may need mapping by hand on the screen before processing; read the page after loading a file."
+        "Always open the downloaded file and check that its rows hold the e-mail, phone and address values. The tool reports success and a contact count even when it has dropped most of the data.",
+        "It is built for exports in the layouts it knows; the page lists them under Recognized Export Templates. A real Google Contacts export and a vCard (.vcf) came through complete.",
+        "A plain list with ordinary column names is not one of those layouts, and the tool may take it for one anyway. A list with the columns First Name, Last Name, Email, Phone, Address, City, State, Zip was taken for Google Contacts and only the names came out. Another was taken for New Panda and nothing came out: the results stayed at \"Awaiting input data\" and there was no download button.",
+        "To convert a plain list, name its columns as the Home Platform template does before loading it: First Name, Last Name, Personal Email (or Work Email), Phone Mobile, Company, Home Address Line 1, Home City, Home State, Home Zip. A file with the name, an e-mail and the four home address columns is taken for HOME Import Template and every column is carried across.",
+        "The Map Fields window is the one thing that is not inside the tool's container: it is the [role=\"dialog\"] element, placed at the end of the page's body. Each row of its table is a Home Platform field with a drop-down of the file's columns. Click the row's [role=\"combobox\"], then the visible [role=\"option\"] with the column's name. A closed list stays in the page, hidden: wait until no [role=\"listbox\"] is visible before opening the next drop-down, because a click made while a list is still closing is lost. The button \"Save & Close\" closes the window.",
+        "Map Fields choices are used for a file shown as Unknown or as HOME Import Template. For a file taken for Google Contacts or New Panda they made no difference to the result.",
+        "More than 20,000 contacts are downloaded as several files, HOME_Import_Contacts_part1.csv, HOME_Import_Contacts_part2.csv and so on, all from the one click.",
+        "Short messages such as \"Detected Google Contacts for google.csv\" and \"Processed 2 contacts!\" show for a few seconds and disappear; rely on the loaded and results panels instead. The page also plays a demo (#interactive-demo-card) that names files and layouts of its own; it says nothing about your file.",
+        "This tool was built separately and has few fixed element names, so its buttons are found by their text."
       ]
     },
     {
       "id": "mail-merge",
       "name": "Mail Merge",
-      "version": "2.7.1",
+      "version": "2.7.2",
       "description": "Word-style mail merge: turn an Excel or CSV contact list into labels (every vendor and product Word lists), envelopes of any size, or letters. Lay out the columns, format each line, preview, then print or save.",
       "url": "https://corcoransupport.github.io/Corcoran_Tools/#mail-merge",
       "container": "[data-addon=\"mail-merge\"]",
@@ -289,7 +336,7 @@
           "id": "stamp",
           "kind": "file",
           "selector": "[data-addon=\"mail-merge\"] [data-ref=\"stamp-input\"]",
-          "does": "Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional."
+          "does": "Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional. When it has been read, status says \"Stamp image added to every envelope\" and stamp-width shows the width it starts with."
         },
         {
           "id": "stamp-width",
@@ -507,6 +554,8 @@
         "Do not use the Print button ([data-ref=\"print\"]): it opens the browser's print dialog, which stops automation. Save a PDF and print that.",
         "To format one line (bold, a font, a size, centred), click that line's own div in the layout box first, not the box as a whole, then use the formatting control. To check, read the preview: the matching .mmp-line carries the formatting as inline style, for example font-weight:700.",
         "The preview and stats follow an edit about a tenth of a second later, so wait that long before reading them. The save buttons always save what is in the boxes at the moment they are clicked.",
+        "If your browser cannot type into a layout box, set the box's text from a script and send it an input event, so that the preview follows and the save buttons switch on: box.innerText = \"line 1\\nline 2\"; box.dispatchEvent(new InputEvent(\"input\", { bubbles: true })). Each line of the text becomes a line of the box.",
+        "The window scrolls in two ways. When it is 900 pixels wide or more, the settings are a column on the left that scrolls on its own (.mm-side) beside the preview. When it is narrower, settings and preview are one tall column and the whole tool scrolls. Either way most settings and the save buttons start below what is visible.",
         "The list has to arrive as a file. There is no box to paste rows into.",
         "Blank rows of the list are skipped. ZIP codes that lost their leading zeros in Excel are shown and printed with them (8108 becomes 08108).",
         "A line of the layout whose fields are all empty for a recipient is left out for that recipient.",

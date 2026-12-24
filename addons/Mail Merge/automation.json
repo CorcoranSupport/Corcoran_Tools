@@ -199,7 +199,7 @@
       "id": "stamp",
       "kind": "file",
       "selector": "[data-ref=\"stamp-input\"]",
-      "does": "Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional."
+      "does": "Envelopes: a picture (.png or .jpg) printed in the top right corner of every envelope, where the stamp goes. Optional. When it has been read, status says \"Stamp image added to every envelope\" and stamp-width shows the width it starts with."
     },
     {
       "id": "stamp-width",
@@ -417,6 +417,8 @@
     "Do not use the Print button ([data-ref=\"print\"]): it opens the browser's print dialog, which stops automation. Save a PDF and print that.",
     "To format one line (bold, a font, a size, centred), click that line's own div in the layout box first, not the box as a whole, then use the formatting control. To check, read the preview: the matching .mmp-line carries the formatting as inline style, for example font-weight:700.",
     "The preview and stats follow an edit about a tenth of a second later, so wait that long before reading them. The save buttons always save what is in the boxes at the moment they are clicked.",
+    "If your browser cannot type into a layout box, set the box's text from a script and send it an input event, so that the preview follows and the save buttons switch on: box.innerText = \"line 1\\nline 2\"; box.dispatchEvent(new InputEvent(\"input\", { bubbles: true })). Each line of the text becomes a line of the box.",
+    "The window scrolls in two ways. When it is 900 pixels wide or more, the settings are a column on the left that scrolls on its own (.mm-side) beside the preview. When it is narrower, settings and preview are one tall column and the whole tool scrolls. Either way most settings and the save buttons start below what is visible.",
     "The list has to arrive as a file. There is no box to paste rows into.",
     "Blank rows of the list are skipped. ZIP codes that lost their leading zeros in Excel are shown and printed with them (8108 becomes 08108).",
     "A line of the layout whose fields are all empty for a recipient is left out for that recipient.",
