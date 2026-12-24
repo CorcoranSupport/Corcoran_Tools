@@ -4,9 +4,11 @@
 //
 // Addon contract:
 //   addon.json  { id, name, description, icon, color, size: small|large|xl, entry,
-//                 keywords?, styles?: [relative or absolute urls], scripts?: [urls], version? }
-//   entry module exports mount(container, ctx) -> optional { onClose() }
+//                 keywords?, styles?: [relative or absolute urls], scripts?: [urls], version?, clear?: true }
+//   entry module exports mount(container, ctx) -> optional { onClose(), onReset() }
 //   ctx = { baseUrl, close() }
+//   clear: true adds a Clear button that mounts the addon again from scratch (mount must be safe to call twice);
+//   onReset() runs first, for anything a fresh mount would bring back (saved settings, timers, listeners).
 
 const REGISTRY_URL = "./addons/registry.json";
 const SIZE_CLASS = { small: "modal-container", large: "modal-container-large", xl: "modal-container-xl" };
@@ -36,26 +38,80 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 
 function openModal(addon) {
   if (!addon.modal) addon.modal = buildModal(addon);
+  setFullscreen(addon, true); // every tool opens full screen; its button drops back to a window
   addon.modal.overlay.style.display = "flex";
   if (!addon.mounting) addon.mounting = mountAddon(addon);
 }
 
 function closeModal(addon) {
   addon.modal.overlay.style.display = "none";
+  setFullscreen(addon, false); // a hidden full-screen tool must not keep the dashboard from scrolling
+  armClear(addon, false);
   try { addon.instance?.onClose?.(); } catch (e) { console.error(`[${addon.id}] onClose failed`, e); }
+}
+
+// Full screen: the modal fills the whole browser window, and is how every tool opens.
+// The close button works the same in both sizes.
+const corners = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+const ICON_EXPAND = corners("M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5");
+const ICON_SHRINK = corners("M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5");
+
+function setFullscreen(addon, on) {
+  const { overlay, full } = addon.modal;
+  overlay.classList.toggle("is-fullscreen", on);
+  full.innerHTML = on ? ICON_SHRINK : ICON_EXPAND;
+  full.title = on ? "Exit full screen" : "Full screen";
+  full.setAttribute("aria-label", full.title);
+  full.setAttribute("aria-pressed", String(on));
+}
+
+// Clear: put the tool back to how it starts. It asks for a second click, so a stray one cannot lose work.
+function armClear(addon, on) {
+  const { clear } = addon.modal;
+  if (!clear) return;
+  clearTimeout(addon.clearTimer);
+  clear.classList.toggle("is-armed", on);
+  clear.textContent = on ? "Click again to clear" : "Clear";
+  clear.title = on ? "Everything in this tool will be reset" : "Reset this tool to how it starts";
+  if (on) addon.clearTimer = setTimeout(() => armClear(addon, false), 4000);
+}
+
+async function resetAddon(addon) {
+  await addon.mounting; // never reset a half-mounted tool
+  for (const hook of ["onClose", "onReset"]) {
+    try { addon.instance?.[hook]?.(); } catch (e) { console.error(`[${addon.id}] ${hook} failed`, e); }
+  }
+  addon.instance = null;
+  addon.mounting = mountAddon(addon);
 }
 
 function buildModal(addon) {
   const overlay = el("div", "modal-overlay");
   const box = el("div", SIZE_CLASS[addon.size] || SIZE_CLASS.large);
+  const clear = addon.clear === true ? el("button", "modal-clear") : null;
+  const full = el("button", "modal-fullscreen");
   const close = el("button", "close-modal", "\u00d7");
   const body = el("div", "addon-body");
-  box.append(close, body);
+  full.type = close.type = "button";
+  close.title = "Close";
+  box.append(...(clear ? [clear] : []), full, close, body);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  addon.modal = { overlay, body, full, clear };
+  setFullscreen(addon, false);
+  if (clear) {
+    clear.type = "button";
+    armClear(addon, false);
+    clear.addEventListener("click", () => {
+      if (!clear.classList.contains("is-armed")) return armClear(addon, true);
+      armClear(addon, false);
+      resetAddon(addon);
+    });
+  }
+  full.addEventListener("click", () => setFullscreen(addon, !overlay.classList.contains("is-fullscreen")));
   close.addEventListener("click", () => closeModal(addon));
   overlay.addEventListener("click", (e) => { if (e.target === overlay) closeModal(addon); });
-  return { overlay, body };
+  return addon.modal;
 }
 
 async function mountAddon(addon) {

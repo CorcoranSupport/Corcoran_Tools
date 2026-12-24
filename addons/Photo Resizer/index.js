@@ -26,6 +26,7 @@ export function mount(root) {
 
       const TARGET_MIN_DIM = 1500;
       const MAX_FILE_SIZE = 20 * 1024 * 1024; // 20MB
+      let cleared = false; // set by the dashboard's Clear button: a batch still running stops
 
       const savedFolder = localStorage.getItem('photo_resizer_folder');
       folderInput.value = savedFolder ? savedFolder : 'Photos_Resized';
@@ -67,6 +68,7 @@ export function mount(root) {
           const processedImages = [];
 
           for (let i = 0; i < validFiles.length; i++) {
+              if (cleared) return;
               let file = validFiles[i];
               statusDiv.innerText = `Processing image [${i + 1}/${validFiles.length}]: ${file.name}...`;
 
@@ -152,6 +154,7 @@ export function mount(root) {
               }
           }
 
+          if (cleared) return;
           if (processedImages.length === 1) {
               statusDiv.innerText = "Downloading processed image...";
               const targetName = cleanPrefix ? `${cleanPrefix}_${processedImages[0].name}` : processedImages[0].name;
@@ -199,4 +202,12 @@ export function mount(root) {
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
       }
+
+      // Clear: the dashboard mounts a fresh copy; this forgets the remembered folder name too.
+      return {
+          onReset() {
+              cleared = true;
+              localStorage.removeItem('photo_resizer_folder');
+          }
+      };
 }

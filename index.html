@@ -262,7 +262,7 @@
 
         .modal-container {
             background: white;
-            padding: 30px;
+            padding: 45px 30px 30px 30px; /* room at the top for the Clear, full screen and close buttons */
             border-radius: 16px;
             box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25);
             width: 480px;
@@ -334,6 +334,68 @@
         .close-modal:hover {
             color: var(--text-main);
         }
+
+        /* Full screen toggle, left of the close button. */
+        .modal-fullscreen {
+            position: absolute;
+            top: 15px;
+            right: 58px;
+            width: 28px;
+            height: 28px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: none;
+            z-index: 1010;
+        }
+        .modal-fullscreen:hover {
+            color: var(--text-main);
+            background-color: #f1f5f9;
+        }
+
+        /* Clear (reset the tool), left of the full screen toggle. Shown for addons with "clear": true. */
+        .modal-clear {
+            position: absolute;
+            top: 15px;
+            right: 96px;
+            height: 28px;
+            padding: 0 10px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: white;
+            z-index: 1010;
+        }
+        .modal-clear:hover {
+            color: var(--text-main);
+            background-color: #f1f5f9;
+        }
+        .modal-clear.is-armed, .modal-clear.is-armed:hover {
+            color: #b91c1c;
+            border-color: #fca5a5;
+            background-color: #fef2f2;
+        }
+
+        /* Full screen: the modal box covers the whole window, whatever its normal size. */
+        .modal-overlay.is-fullscreen > div {
+            width: 100%;
+            max-width: none;
+            height: 100%;
+            max-height: none;
+            border-radius: 0;
+            box-shadow: none;
+            box-sizing: border-box;
+        }
+        /* No page scrollbar beside a full-screen tool. */
+        html:has(.modal-overlay.is-fullscreen) { overflow: hidden; }
 
         /* --- Shared UI kit available to addons --- */
 .btn { display: block; width: 100%; background-color: var(--accent-blue); color: white; border: none; padding: 12px; font-weight: 600; border-radius: 6px; cursor: pointer; font-size: 14px; text-align: center; margin-bottom: 20px; box-sizing: border-box; text-decoration: none; transition: opacity 0.2s; }

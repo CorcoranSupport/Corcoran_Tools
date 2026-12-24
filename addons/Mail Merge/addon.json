@@ -1,0 +1,31 @@
+{
+  "id": "mail-merge",
+  "name": "Mail Merge",
+  "version": "2.5.0",
+  "description": "Word-style mail merge: turn an Excel or CSV contact list into labels (every vendor and product Word lists), envelopes of any size, or letters. Lay out the columns, format each line, preview, then print or save.",
+  "keywords": [
+    "mail merge",
+    "labels",
+    "avery",
+    "5160",
+    "envelopes",
+    "letters",
+    "excel",
+    "xlsx",
+    "csv",
+    "print",
+    "word"
+  ],
+  "icon": "✉️",
+  "color": "purple",
+  "size": "xl",
+  "entry": "index.js",
+  "clear": true,
+  "styles": [
+    "styles.css"
+  ],
+  "scripts": [
+    "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"
+  ]
+}

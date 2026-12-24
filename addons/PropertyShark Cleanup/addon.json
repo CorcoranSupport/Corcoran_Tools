@@ -15,6 +15,7 @@
   "color": "orange",
   "size": "large",
   "entry": "index.js",
+  "clear": true,
   "styles": [
     "styles.css"
   ],

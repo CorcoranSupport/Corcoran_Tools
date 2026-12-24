@@ -1,0 +1,9 @@
+{
+  "name": "mail-merge",
+  "version": "1.0.0",
+  "description": "Mail merge to Avery 5160 labels and #10 envelopes; ships as a Tools Dashboard addon.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

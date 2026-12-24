@@ -13,6 +13,7 @@
   "color": "teal",
   "size": "large",
   "entry": "index.js",
+  "clear": true,
   "styles": [
     "styles.css"
   ]
