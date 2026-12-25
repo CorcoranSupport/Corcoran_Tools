@@ -24,7 +24,16 @@ function needs(recipe) {
 // prompt, brackets that look like something to fill in are for the person, and these are not.
 const saves = (recipe) => (recipe.steps || []).map((s) => s.downloads).filter(Boolean).map((name) => name.replace(/<([^<>]+)>/g, "($1)"));
 
-function promptText({ tool, site, job, given, files, said }) {
+// Things that went wrong when an assistant ran these prompts, so the prompt says how to avoid them.
+const TIPS = [
+  "Use the full paths exactly as I gave them, without the quotation marks around them.",
+  "Read the list's column names from the tool itself (the field buttons that appear once the list has loaded). Do not install anything, such as a Python package, to look inside my file; if you must look inside it, use what is already on this computer.",
+  "Work in one browser and one page from start to finish. If a call cannot find the page, list the browser's open pages again and use the one showing this tool, rather than reusing an old page ID or starting over.",
+  "Code inside page.evaluate cannot see your script's variables. Pass what it needs as its argument.",
+  "Send the download settings of step 3 again, on the current page, right before you click save, then check the file.",
+];
+
+function promptText({ tool, site, job, given, optional = [], files, said }) {
   const status = said ? `the tool says it has saved (\`${said.wait}\` contains "${said.until}") and that ` : "";
   const named = files.length ? ` (the tool names it ${files.join(", or ")})` : "";
   return [
@@ -34,6 +43,7 @@ function promptText({ tool, site, job, given, files, said }) {
     ``,
     `What I am giving you:`,
     ...given.map((what) => `- ${capital(what)}: ${FILL}`),
+    ...optional.map((what) => `- Optional (delete this line if not wanted), ${what}: ${FILL}`),
     `- Folder to save the result in: [a full path, for example C:\\Users\\you\\Desktop]`,
     ``,
     `How to do it:`,
@@ -42,7 +52,10 @@ function promptText({ tool, site, job, given, files, said }) {
     `3. Before you use anything that saves a file, make the browser save into my folder without asking. Send ${SAVE_CALLS[0]} with behavior "allow" and downloadPath set to my folder, on the browser's CDP session and on the page's CDP session, and send ${SAVE_CALLS[1]} with the same values on the page's session. This is what keeps a "Save As" window from opening. Do not wait for a download event.`,
     `4. After saving, check that ${status}the file${named} is in my folder, was written just now and is not empty.`,
     `5. If a "Save As" window or a file chooser opens anyway, stop there. Do not type in it or press its buttons, and do not ask me to. Tell me that the download setting did not work in this browser.`,
-    `6. Finish with a short report: the folder and download settings you used, the full path and size of the file, what you checked, and whether you were able to confirm that no "Save As" window opened. If you could not confirm that, say so. Do not just say "saved successfully".`,
+    `6. Finish with a short report: the folder and download settings you used, the full path and size of the file, what you checked, and whether you were able to confirm that no "Save As" window opened. If you could not confirm that, say so. Do not just say "saved successfully". Also tell me about any problem you ran into on the way, even one you got past.`,
+    ``,
+    `Things that went wrong in earlier runs, so avoid them:`,
+    ...TIPS.map((tip) => `- ${tip}`),
   ].join("\n");
 }
 
@@ -52,7 +65,7 @@ export function promptsFor(tool, guide, site) {
   const at = String(site).replace(/\/*$/, "/"), said = guide?.downloads?.wait && guide.downloads.until ? guide.downloads : null;
   const prompts = (guide?.recipes || []).filter((r) => r.goal).map((recipe) => ({
     title: recipe.goal,
-    text: promptText({ tool, site: at, job: recipe.goal + ".", given: needs(recipe), files: saves(recipe), said }),
+    text: promptText({ tool, site: at, job: recipe.goal + ".", given: needs(recipe), optional: recipe.optional || [], files: saves(recipe), said }),
   }));
   prompts.push({
     title: prompts.length ? "Something else with this tool" : `A job with ${tool.name}`,

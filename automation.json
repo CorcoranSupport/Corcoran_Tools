@@ -518,6 +518,10 @@
               "wait": "status",
               "until": "Saved "
             }
+          ],
+          "optional": [
+            "the full path of a stamp picture (.png or .jpg) to print top right on every envelope",
+            "a line to add under each delivery address, for example \"or Current Occupant\""
           ]
         },
         {
