@@ -11,12 +11,19 @@
 //   clear: true adds a Clear button that mounts the addon again from scratch (mount must be safe to call twice);
 //   onReset() runs first, for anything a fresh mount would bring back (saved settings, timers, listeners).
 //   guide adds a Help button that opens the addon's user guide in a new tab.
+//   automation (the addon's controls and jobs, see tools/agent-guide.mjs) adds an "AI prompts" button: a window
+//   of prompts, one for each job, that a person can copy and give to an AI assistant.
 //
 // For scripts and AI agents that drive the page (see llms.txt): index.html#<addon id> opens that tool, each
 // tool's window carries data-addon="<id>" and data-state="loading|ready|error", each card's button
 // data-open="<id>", and every file a tool saves stays in its window as <a data-saved download="name">.
 // index.html?agent=1#<id> opens the tool in automation mode: files are kept in the window only and nothing
 // is handed to the browser to download, so no "Save As" window can stop a script.
+
+import { promptsFor } from "./prompts.js";
+
+// The AI prompts always point at the published site, even when the dashboard is open from localhost.
+const PUBLIC_SITE_URL = "https://corcoransupport.github.io/Corcoran_Tools/";
 
 const REGISTRY_URL = "./addons/registry.json";
 const SIZE_CLASS = { small: "modal-container", large: "modal-container-large", xl: "modal-container-xl" };
@@ -57,6 +64,7 @@ function closeModal(addon) {
   if (location.hash.slice(1) === addon.id) history.replaceState(null, "", location.pathname + location.search); // a reload should not reopen it
   setFullscreen(addon, false); // a hidden full-screen tool must not keep the dashboard from scrolling
   armClear(addon, false);
+  closePrompts(addon);
   forgetSaved(addon);
   try { addon.instance?.onClose?.(); } catch (e) { console.error(`[${addon.id}] onClose failed`, e); }
 }
@@ -116,6 +124,51 @@ HTMLAnchorElement.prototype.dispatchEvent = function (event) {
 };
 document.addEventListener("click", (e) => { const link = e.isTrusted && e.target.closest?.("a[download]"); if (link && noteDownload(link)) e.preventDefault(); }, true);
 
+// ---- prompts for an AI assistant ----------------------------------------------------------------------
+// A window over the tool with a prompt for each job the tool's automation file lists (core/prompts.js).
+// A person copies one, fills in the parts in [brackets] and gives it to an AI assistant that can drive a
+// browser; the prompt tells the assistant to do the whole job and to save without a "Save As" window.
+const closePrompts = (addon) => { addon.modal.prompts?.remove(); addon.modal.prompts = null; };
+
+async function copyText(text, box) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* no permission, or not a secure page */ }
+  box.select();
+  try { return document.execCommand("copy"); } catch { return false; }
+}
+
+async function showPrompts(addon) {
+  if (addon.modal.prompts) return closePrompts(addon);
+  const win = (addon.modal.prompts = el("div", "prompt-window")), box = el("div", "prompt-box");
+  const close = el("button", "prompt-close", "\u00d7");
+  close.type = "button";
+  close.title = "Close";
+  close.addEventListener("click", () => closePrompts(addon));
+  win.addEventListener("click", (e) => { if (e.target === win) closePrompts(addon); });
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", `Prompts for an AI assistant: ${addon.name}`);
+  box.append(close, el("h2", "", `Let an AI assistant use ${addon.name} for you`),
+    el("p", "", "Copy a prompt, replace the parts in [brackets] with your own details, and give it to an AI assistant that can control a browser on this computer. It tells the assistant how to do the whole job by itself, and how to save the result straight into your folder so that no \u201cSave As\u201d window opens."));
+  win.appendChild(box);
+  addon.modal.overlay.appendChild(win);
+  close.focus();
+  if (addon.promptGuide === undefined) addon.promptGuide = await fetch(resolveUrl(addon.baseUrl, addon.automation), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  if (addon.modal.prompts !== win) return; // closed while loading
+  for (const prompt of promptsFor(addon, addon.promptGuide, PUBLIC_SITE_URL)) {
+    const item = el("div", "prompt-item"), head = el("div", "prompt-head"), text = el("textarea", "prompt-text"), copy = el("button", "prompt-copy", "Copy");
+    text.value = prompt.text;
+    text.spellcheck = false;
+    text.setAttribute("aria-label", prompt.title);
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      copy.textContent = (await copyText(text.value, text)) ? "Copied" : "Press Ctrl+C to copy";
+      setTimeout(() => { copy.textContent = "Copy"; }, 2000);
+    });
+    head.append(el("h3", "", prompt.title), copy);
+    item.append(head, text);
+    box.appendChild(item);
+  }
+}
+
 // Full screen: the modal fills the whole browser window, and is how every tool opens.
 // The close button works the same in both sizes.
 const corners = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -156,6 +209,7 @@ function buildModal(addon) {
   const overlay = el("div", "modal-overlay");
   const box = el("div", SIZE_CLASS[addon.size] || SIZE_CLASS.large);
   const clear = addon.clear === true ? el("button", "modal-clear") : null;
+  const ai = addon.automation ? el("button", "modal-ai", "AI prompts") : null;
   const help = addon.guide ? el("button", "modal-help", "Help") : null;
   const full = el("button", "modal-fullscreen");
   const close = el("button", "close-modal", "\u00d7");
@@ -165,7 +219,7 @@ function buildModal(addon) {
   overlay.dataset.addon = addon.id;
   full.type = close.type = "button";
   close.title = "Close";
-  box.append(...(clear ? [clear] : []), ...(help ? [help] : []), full, close, body, saved);
+  box.append(...(clear ? [clear] : []), ...(ai ? [ai] : []), ...(help ? [help] : []), full, close, body, saved);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
   addon.modal = { overlay, body, full, clear, saved };
@@ -178,6 +232,11 @@ function buildModal(addon) {
       armClear(addon, false);
       resetAddon(addon);
     });
+  }
+  if (ai) {
+    ai.type = "button";
+    ai.title = "Prompts to give an AI assistant, so that it does the job for you";
+    ai.addEventListener("click", () => showPrompts(addon));
   }
   if (help) {
     help.type = "button";
@@ -254,6 +313,8 @@ function applySearch() {
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
+  const prompting = addons.find((a) => a.modal?.prompts);
+  if (prompting) return closePrompts(prompting); // Esc closes the prompts window first, then the tool
   for (const a of addons) if (a.modal?.overlay.style.display === "flex") closeModal(a);
 });
 searchInput.addEventListener("input", applySearch);

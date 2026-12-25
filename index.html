@@ -418,6 +418,102 @@
         }
         .modal-clear:has(+ .modal-help) { right: 156px; } /* Clear makes room for Help */
 
+        /* AI prompts (prompts to give an AI assistant), left of Help. Shown for addons with "automation". */
+        .modal-ai {
+            position: absolute;
+            top: 15px;
+            right: 96px;
+            width: 86px;
+            height: 28px;
+            padding: 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: white;
+            z-index: 1010;
+        }
+        .modal-ai:hover {
+            color: var(--text-main);
+            background-color: #f1f5f9;
+        }
+        .modal-ai:has(+ .modal-help) { right: 156px; }
+        .modal-clear:has(+ .modal-ai) { right: 190px; }
+        .modal-clear:has(+ .modal-ai + .modal-help) { right: 250px; }
+
+        /* The window the AI prompts button opens, over the tool. */
+        .prompt-window {
+            position: fixed;
+            inset: 0;
+            z-index: 1020;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            box-sizing: border-box;
+            background: rgba(15, 23, 42, 0.5);
+        }
+        .prompt-box {
+            position: relative;
+            width: 100%;
+            max-width: 780px;
+            max-height: 100%;
+            overflow-y: auto;
+            padding: 22px 24px 24px;
+            box-sizing: border-box;
+            text-align: left;
+            color: var(--text-main);
+            border-radius: 14px;
+            background: white;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.35);
+        }
+        .prompt-box h2 { margin: 0 40px 8px 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
+        .prompt-box p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+        .prompt-item { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+        .prompt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+        .prompt-head h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; }
+        .prompt-text {
+            display: block;
+            width: 100%;
+            height: 190px;
+            padding: 10px 12px;
+            box-sizing: border-box;
+            font: 13px/1.5 Consolas, "Courier New", monospace;
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: #f8fafc;
+            resize: vertical;
+        }
+        .prompt-copy {
+            flex: none;
+            min-width: 64px;
+            height: 30px;
+            padding: 0 14px;
+            font: 600 13px/1 inherit;
+            font-family: inherit;
+            color: white;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: var(--accent-purple);
+        }
+        .prompt-close {
+            position: absolute;
+            top: 10px;
+            right: 16px;
+            padding: 0;
+            font-size: 30px;
+            line-height: 1;
+            color: var(--text-muted);
+            cursor: pointer;
+            border: none;
+            background: none;
+        }
+        .prompt-close:hover { color: var(--text-main); }
+
         /* Shown in automation mode (?agent=1), so a person who lands there knows why nothing downloads. */
         .automation-mode {
             position: fixed;

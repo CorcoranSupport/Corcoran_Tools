@@ -116,6 +116,13 @@ must therefore be safe to call more than once on the same container; anything a 
 bring back (localStorage settings) has to be removed in onReset(). Home Platform CSV Tool does not
 set it: its prebuilt bundle can only be mounted once.
 
+Addons with an "automation" file get an AI prompts button there. It opens a window of prompts, one for
+each job in that file and one for anything else, which a person copies, completes and gives to an AI
+assistant that can control a browser. A prompt sends the assistant to `llms.txt` and tells it to do the
+whole job by itself and to save into the person's folder without a "Save As" window (the CDP download
+calls of "Saving files"). The prompts are built by `core/prompts.js` from the automation file, so a new
+job there gets its prompt with nothing more to write.
+
 Addons with a "guide" get a Help button there too. It opens that file, the tool's user guide, in a new
 browser tab, so it has to be a file the browser can show: a PDF, not a Word document. Each addon keeps
 its guide as `<Tool name> User Guide.docx` with the PDF made from it beside it; `sync` and `npm test`
