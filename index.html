@@ -395,6 +395,44 @@
             background-color: #fef2f2;
         }
 
+        /* Help (the tool's user guide, in a new tab), left of the full screen toggle. Shown for addons with a "guide". */
+        .modal-help {
+            position: absolute;
+            top: 15px;
+            right: 96px;
+            width: 52px;
+            height: 28px;
+            padding: 0;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            background: white;
+            z-index: 1010;
+        }
+        .modal-help:hover {
+            color: var(--text-main);
+            background-color: #f1f5f9;
+        }
+        .modal-clear:has(+ .modal-help) { right: 156px; } /* Clear makes room for Help */
+
+        /* Shown in automation mode (?agent=1), so a person who lands there knows why nothing downloads. */
+        .automation-mode {
+            position: fixed;
+            right: 12px;
+            bottom: 10px;
+            z-index: 1200;
+            padding: 4px 10px;
+            font-size: 12px;
+            color: #92400e;
+            border: 1px solid #fcd34d;
+            border-radius: 999px;
+            background: #fffbeb;
+            pointer-events: none;
+        }
+
         /* Full screen: the modal box covers the whole window, whatever its normal size. */
         .modal-overlay.is-fullscreen > div {
             width: 100%;

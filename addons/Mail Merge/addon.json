@@ -1,7 +1,7 @@
 {
   "id": "mail-merge",
   "name": "Mail Merge",
-  "version": "2.7.2",
+  "version": "2.7.3",
   "description": "Word-style mail merge: turn an Excel or CSV contact list into labels (every vendor and product Word lists), envelopes of any size, or letters. Lay out the columns, format each line, preview, then print or save.",
   "keywords": [
     "mail merge",
@@ -23,6 +23,7 @@
   "automation": "automation.json",
   "mcp": "mcp.js",
   "clear": true,
+  "guide": "Mail Merge User Guide.pdf",
   "styles": [
     "styles.css"
   ],

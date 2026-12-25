@@ -44,5 +44,9 @@
   "notes": [
     "There is no button to press: the download follows the upload, after a few seconds for each large photo.",
     "A photo that is already large enough and under 20 MB comes back unchanged apart from its name."
-  ]
+  ],
+  "downloads": {
+    "wait": "status",
+    "until": "Done!"
+  }
 }

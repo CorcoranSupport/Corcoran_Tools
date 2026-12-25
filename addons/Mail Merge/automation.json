@@ -319,6 +319,10 @@
         {
           "click": "save-pdf",
           "downloads": "<list name>-labels.pdf"
+        },
+        {
+          "wait": "status",
+          "until": "Saved "
         }
       ]
     },
@@ -347,6 +351,10 @@
         {
           "click": "save-word",
           "downloads": "<list name>-envelopes.docx"
+        },
+        {
+          "wait": "status",
+          "until": "Saved "
         }
       ]
     },
@@ -371,6 +379,10 @@
         {
           "click": "save-pdf",
           "downloads": "<list name>-letters.pdf"
+        },
+        {
+          "wait": "status",
+          "until": "Saved "
         }
       ]
     },
@@ -409,6 +421,10 @@
         {
           "click": "save-pdf",
           "downloads": "<list name>-labels.pdf"
+        },
+        {
+          "wait": "status",
+          "until": "Saved "
         }
       ]
     }
@@ -424,5 +440,9 @@
     "A line of the layout whose fields are all empty for a recipient is left out for that recipient.",
     "What to make, the label product, the envelope size and the paper are remembered in the browser between visits.",
     "The save buttons stay disabled until a list is loaded and the layout holds at least one field or some text."
-  ]
+  ],
+  "downloads": {
+    "wait": "status",
+    "until": "Saved "
+  }
 }

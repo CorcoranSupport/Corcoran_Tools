@@ -4,15 +4,19 @@
 //
 // Addon contract:
 //   addon.json  { id, name, description, icon, color, size: small|large|xl, entry,
-//                 keywords?, styles?: [relative or absolute urls], scripts?: [urls], version?, clear?: true }
+//                 keywords?, styles?: [relative or absolute urls], scripts?: [urls], version?, clear?: true,
+//                 guide?: "file the browser can show, such as a PDF" }
 //   entry module exports mount(container, ctx) -> optional { onClose(), onReset() }
 //   ctx = { baseUrl, close() }
 //   clear: true adds a Clear button that mounts the addon again from scratch (mount must be safe to call twice);
 //   onReset() runs first, for anything a fresh mount would bring back (saved settings, timers, listeners).
+//   guide adds a Help button that opens the addon's user guide in a new tab.
 //
 // For scripts and AI agents that drive the page (see llms.txt): index.html#<addon id> opens that tool, each
 // tool's window carries data-addon="<id>" and data-state="loading|ready|error", each card's button
 // data-open="<id>", and every file a tool saves stays in its window as <a data-saved download="name">.
+// index.html?agent=1#<id> opens the tool in automation mode: files are kept in the window only and nothing
+// is handed to the browser to download, so no "Save As" window can stop a script.
 
 const REGISTRY_URL = "./addons/registry.json";
 const SIZE_CLASS = { small: "modal-container", large: "modal-container-large", xl: "modal-container-xl" };
@@ -69,13 +73,30 @@ const makeUrl = URL.createObjectURL.bind(URL), dropUrl = URL.revokeObjectURL.bin
 URL.createObjectURL = (thing) => { const url = makeUrl(thing); if (thing instanceof Blob) blobs.set(url, thing); return url; };
 URL.revokeObjectURL = (url) => { blobs.delete(url); dropUrl(url); };
 
-async function noteDownload(link) {
+// Automation mode (?agent=1 in the address), for an AI agent or a script. A browser set to ask where to save
+// each file answers a download with a "Save As" window, which nothing in the page can close, and the job
+// stops there. In this mode a download is kept in the tool's window and goes no further: the agent reads the
+// file from the page and writes it wherever it wants.
+const IN_PAGE_ONLY = new URLSearchParams(location.search).has("agent");
+if (IN_PAGE_ONLY) {
+  document.documentElement.dataset.agent = "on";
+  document.body.appendChild(el("div", "automation-mode", "Automation mode: saved files are kept in this page, not downloaded"));
+}
+
+// -> true when the file was kept and must not go on to the browser (automation mode).
+function noteDownload(link) {
   const addon = addons.find((a) => a.modal?.overlay.style.display === "flex");
-  if (!addon || !link.hasAttribute("download") || link.dataset.saved !== undefined) return;
-  // The tool lets go of its blob right after the click, so it is picked up now, before anything is awaited.
-  const blob = blobs.get(link.href) || (link.href.startsWith("data:") ? await fetch(link.href).then((r) => r.blob()).catch(() => null) : null);
-  if (!blob) return;
-  const { saved } = addon.modal, name = link.download || "download";
+  if (!addon || !link.hasAttribute("download") || link.dataset.saved !== undefined) return false;
+  // The tool lets go of its blob right after the click, so it is picked up now.
+  const blob = blobs.get(link.href), name = link.download || "download";
+  if (blob) keepFile(addon, name, blob);
+  else if (link.href.startsWith("data:")) fetch(link.href).then((r) => r.blob()).then((b) => keepFile(addon, name, b), () => {});
+  else return false;
+  return IN_PAGE_ONLY;
+}
+
+function keepFile(addon, name, blob) {
+  const { saved } = addon.modal;
   const kept = Object.assign(el("a", "", name), { href: makeUrl(blob), download: name });
   Object.assign(kept.dataset, { saved: (addon.savedCount = (addon.savedCount || 0) + 1), size: blob.size, type: blob.type });
   saved.appendChild(kept);
@@ -88,12 +109,12 @@ const forgetSaved = (addon) => [...addon.modal.saved.children].forEach(forgetLin
 // A download starts with link.click(), with a click event sent to a link that is not in the page (how the PDF
 // library does it), or with a person clicking a link that is.
 const clickLink = HTMLAnchorElement.prototype.click;
-HTMLAnchorElement.prototype.click = function () { noteDownload(this); return clickLink.call(this); };
+HTMLAnchorElement.prototype.click = function () { if (!noteDownload(this)) return clickLink.call(this); };
 HTMLAnchorElement.prototype.dispatchEvent = function (event) {
-  if (event?.type === "click") noteDownload(this);
+  if (event?.type === "click" && noteDownload(this)) return true;
   return EventTarget.prototype.dispatchEvent.call(this, event);
 };
-document.addEventListener("click", (e) => { const link = e.isTrusted && e.target.closest?.("a[download]"); if (link) noteDownload(link); }, true);
+document.addEventListener("click", (e) => { const link = e.isTrusted && e.target.closest?.("a[download]"); if (link && noteDownload(link)) e.preventDefault(); }, true);
 
 // Full screen: the modal fills the whole browser window, and is how every tool opens.
 // The close button works the same in both sizes.
@@ -135,6 +156,7 @@ function buildModal(addon) {
   const overlay = el("div", "modal-overlay");
   const box = el("div", SIZE_CLASS[addon.size] || SIZE_CLASS.large);
   const clear = addon.clear === true ? el("button", "modal-clear") : null;
+  const help = addon.guide ? el("button", "modal-help", "Help") : null;
   const full = el("button", "modal-fullscreen");
   const close = el("button", "close-modal", "\u00d7");
   const body = el("div", "addon-body");
@@ -143,7 +165,7 @@ function buildModal(addon) {
   overlay.dataset.addon = addon.id;
   full.type = close.type = "button";
   close.title = "Close";
-  box.append(...(clear ? [clear] : []), full, close, body, saved);
+  box.append(...(clear ? [clear] : []), ...(help ? [help] : []), full, close, body, saved);
   overlay.appendChild(box);
   document.body.appendChild(overlay);
   addon.modal = { overlay, body, full, clear, saved };
@@ -156,6 +178,11 @@ function buildModal(addon) {
       armClear(addon, false);
       resetAddon(addon);
     });
+  }
+  if (help) {
+    help.type = "button";
+    help.title = `How to use ${addon.name} (opens in a new tab)`;
+    help.addEventListener("click", () => window.open(resolveUrl(addon.baseUrl, addon.guide), "_blank", "noopener"));
   }
   full.addEventListener("click", () => setFullscreen(addon, !overlay.classList.contains("is-fullscreen")));
   close.addEventListener("click", () => closeModal(addon));

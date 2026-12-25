@@ -34,11 +34,25 @@ both, and these hooks in the host make it dependable to drive:
     [data-addon="mail-merge"][data-state="ready"]      the tool's window, once it has loaded
     [data-open="mail-merge"]                           its button on the front page
     [data-addon="mail-merge"] a[data-saved]            every file the tool has saved (hidden links, newest last)
+    index.html?agent=1#mail-merge                      opens it in automation mode: nothing is downloaded
 
-The last one is for browsers that cannot keep a download, which is common in the browsers built into AI
-assistants: the host notices every download a tool starts and keeps the file in the tool's window, where a
-script can fetch it (`llms.txt` gives the snippet). Addons do nothing for it. The last 10 files (up to
-100 MB) are kept until the tool is closed or cleared.
+Saving. A tool saves by handing the file to the browser as a download, and a browser that has not been
+told where downloads go may open a "Save As" window, which stops an automated job. `llms.txt` has a
+section, "Saving files", that tells an agent what to do: before saving, set `Browser.setDownloadBehavior`
+(and `Page.setDownloadBehavior`) to "allow" with the folder the user asked for; after saving, check the
+tool's status and that the file is in the folder; never wait for a Playwright download event; treat a
+"Save As" window as a failure; and never report "saved successfully" when the absence of that window could
+not be confirmed. Every tool's entry in `automation.json` carries the same as data (`downloads`). An addon
+adds only what its own page says once it has saved, in its automation file:
+
+    "downloads": { "wait": "status", "until": "Saved " }
+
+The last two hooks are the evidence and the way out. The host notices every download a tool starts and
+keeps the file in the tool's window (the last 10, up to 100 MB, until the tool is closed or cleared), so a
+script can see that the tool saved and under which name. With `?agent=1` in the address the file is kept
+there and goes no further: nothing is downloaded, so no window can appear. That is for a browser where the
+ordinary save cannot be made to work; the agent then reads the file from the page (`llms.txt` gives the
+snippet) and says so in its report. Addons do nothing for any of this.
 
 Each addon describes its own controls in a file named by "automation" in its addon.json:
 
@@ -74,6 +88,7 @@ its own tools in an `mcp.js` named by "mcp" in its addon.json. Set-up and the li
       "mcp": "mcp.js",                       // optional: tools for AI assistants (see mcp/README.md)
       "automation": "automation.json",       // optional: its page elements and steps, for llms.txt (see below)
       "clear": true,                         // optional: show the Clear button (see below)
+      "guide": "My Tool User Guide.pdf",     // optional: show the Help button, which opens this file (see below)
       "styles": ["styles.css"],              // relative to the addon, or absolute URLs
       "scripts": ["https://cdn.../lib.js"]   // loaded as classic scripts before mount
     }
@@ -100,3 +115,8 @@ onClose() and onReset() and mounts the addon again from scratch, so the tool is 
 must therefore be safe to call more than once on the same container; anything a fresh mount would
 bring back (localStorage settings) has to be removed in onReset(). Home Platform CSV Tool does not
 set it: its prebuilt bundle can only be mounted once.
+
+Addons with a "guide" get a Help button there too. It opens that file, the tool's user guide, in a new
+browser tab, so it has to be a file the browser can show: a PDF, not a Word document. Each addon keeps
+its guide as `<Tool name> User Guide.docx` with the PDF made from it beside it; `sync` and `npm test`
+complain when the file named by "guide" is missing.
